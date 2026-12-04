@@ -74,11 +74,11 @@ dialog. Three things matter:
    log line even though the session is discarded. Structural changes go
    through a pull request (`git.structural_changes: pr`). Keep
    `auto_push: true` for any installation that runs in the cloud.
-2. **Connectors.** Check once whether the Google Sheets connector is
-   available in a cloud run: create a cloud task that runs `/sync-mirror`
-   and read its report. `online` means the Sheet is written directly;
-   `mirror-only` means runs write to `ops/` and `ops/pending/`, and the next
-   chat run on the desktop flushes them. Either way the history is complete.
+2. **Connectors.** The account's connectors (Google Sheets, Drive, the
+   artifacts connector) are available in cloud sessions and cloud tasks, so
+   those runs write to the Sheet directly (`open-run` reports `online`).
+   Mirror-first mode only applies to local headless runs (launchd, CI)
+   where no connector is configured.
 3. **Runner.** `launchd` is for this Mac only. Cloud tasks use
    `runner: cloud` (the definition stays in `tasks/<name>.yaml`, the schedule
    lives in the app) or `runner: github-actions` (everything in the repo).

@@ -43,9 +43,8 @@ that is a separate project.
 **Does it work in a Claude Code cloud session?**
 Yes. The session clones the repo, so skills, rules and hooks load. Keep
 `git.auto_push: true` so `close-run` pushes `ops:` commits to
-`git.ops_branch`; structural changes go through a PR. Whether the Sheets
-connector is reachable in the cloud must be checked once (`docs/setup.md`,
-"Cloud sessions"); without it runs are mirror-first.
+`git.ops_branch`; structural changes go through a PR. The account's
+connectors are available there, so cloud runs write to the Sheet directly.
 
 **How do I see what the assistant did this week?**
 Open the dashboard artifact (URL in `config/assistant.yaml`), or read

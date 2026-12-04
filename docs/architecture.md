@@ -51,7 +51,8 @@ and in `ops/`.
    changes.
 6. **Tasks.** `tasks/<name>.yaml` names one skill and a cadence;
    `manage-task` renders a launchd job, a GitHub Actions workflow or the text
-   for a cloud scheduled task. Headless runs are mirror-first and the next
+   for a cloud scheduled task. Cloud runs have the account's connectors; local
+   headless runs (launchd, CI) are mirror-first and the next
    chat run flushes them to the Sheet.
 7. **Dashboard.** `dashboard/index.html` is published once as a Claude
    artifact and reads the Sheet live. `dashboard/panels.yaml` lists extra
