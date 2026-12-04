@@ -1,0 +1,38 @@
+# Tier -> model/effort mapping used by manage-skill when it proposes a skill's
+# model and effort, and by main-assistant when a skill has no frontmatter
+# values. At run time the skill's frontmatter is the single source of truth.
+
+tiers:
+  light:
+    model: haiku
+    effort: low
+    use_for: lookups, status checks, formatting, copying data between known places
+  standard:
+    model: sonnet
+    effort: medium
+    use_for: routine operational procedures with a known recipe and clear inputs
+  deep:
+    model: opus
+    effort: high
+    use_for: judgment calls, multi-source analysis, drafting for external readers, anything irreversible
+  design:
+    model: fable
+    effort: xhigh
+    use_for: architecture, creating or restructuring skills, ambiguous requests that need decomposition
+
+# Heuristics main-assistant applies when it has to pick a tier itself
+# (a one-off request handled by a role skill with no better signal).
+heuristics:
+  - if: the request is read-only and the answer is a lookup
+    tier: light
+  - if: a function skill exists and the inputs are complete
+    tier: standard
+  - if: the result goes to someone outside the team, or the action cannot be undone
+    tier: deep
+  - if: no skill fits and manage-skill is involved
+    tier: design
+
+# Subagent defaults for main-assistant itself. The orchestrator runs on the
+# session's model; keep its own reasoning effort at least "medium".
+orchestrator:
+  effort_min: medium

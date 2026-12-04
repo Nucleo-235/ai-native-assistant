@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  LaunchAgent template for a recurring task (runner: launchd).
+  Rendered only by /manage-task into tasks/runners/out/NAME.plist (gitignored),
+  then copied to ~/Library/LaunchAgents/ and loaded with launchctl bootstrap.
+  Placeholders, the cron to StartCalendarInterval mapping and the exact command
+  line are documented in .claude/skills/manage-task/references/render.md.
+  Keep this comment free of placeholder tokens and of double hyphens
+  (a double hyphen inside an XML comment makes the plist invalid).
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{label}}</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{claude_bin}}</string>
+        <string>-p</string>
+        <string>{{prompt}}</string>
+        <string>--permission-mode</string>
+        <string>{{permission_mode}}</string>
+        <string>--permission-prompts</string>
+        <string>none</string>
+        <string>--allowedTools</string>
+        <string>{{allowed_tools}}</string>
+        <string>--output-format</string>
+        <string>text</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>{{repo_dir}}</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:{{home}}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>HOME</key>
+        <string>{{home}}</string>
+        <key>CLAUDE_PROJECT_DIR</key>
+        <string>{{repo_dir}}</string>
+    </dict>
+
+    <key>StartCalendarInterval</key>
+    <array>
+{{schedule}}
+    </array>
+
+    <key>StandardOutPath</key>
+    <string>{{log_path}}</string>
+    <key>StandardErrorPath</key>
+    <string>{{log_path}}</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>LowPriorityIO</key>
+    <true/>
+</dict>
+</plist>

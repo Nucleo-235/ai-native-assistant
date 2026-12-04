@@ -1,0 +1,45 @@
+# FAQ
+
+**Can I rename `main-assistant`?**
+The display name (what reports and the dashboard show) is
+`assistant.display_name` in `config/assistant.yaml`; set it at setup. The
+skill id can also change: `git mv .claude/skills/main-assistant
+.claude/skills/<new>`, set `assistant.skill: <new>` in the config, and update
+the four files that name it: `CLAUDE.md`, `.claude/rules/routing.md`,
+`README.md`, `docs/protocol.md`. The hooks read the id from the config.
+
+**Why not `exec:compliance:answer-questionnaire`?**
+Claude Code skill names allow only lowercase letters, digits and hyphens; the
+`:` namespace exists only for plugins and only one level deep. The hyphenated
+name carries the same three parts, and `metadata.role` / `metadata.function`
+in the frontmatter keep them explicit.
+
+**The guard denied a tool I needed.**
+It means no skill has been invoked in this turn. Invoke `/main-assistant` (or
+the specific skill). If you are editing the boilerplate itself, run Claude
+Code with `ASSISTANT_GUARD=off`.
+
+**Does a headless task write to the Sheet?**
+Only if the Sheets connector is available to that `claude -p` run. Usually it
+is not, so the run writes to `ops/` with `pending_sync=true`; your next chat
+run (or `/sync-mirror`) flushes it. To write directly, declare the same MCP
+server in `.mcp.json`.
+
+**Where does sensitive material go?**
+Nowhere in this repository or the Sheet. Security forms, contracts,
+credentials and personal data stay on Drive or in the source system; skills
+store the link. `data-schema.yaml` marks such fields `sensitive: true`.
+
+**Can a skill store data outside the repo?**
+Yes. At intake, `manage-skill` asks per entity: repo (`data/...`), its own
+Google Sheet (one tab per entity), a Drive folder, both or none. The choice is
+recorded in the skill's `metadata.storage` and `data-schema.yaml`.
+
+**What about the Drive-synced variant for plain Claude sessions?**
+Not in this template. The same structure (skills, protocol, Sheet, dashboard)
+is meant to be mirrored to a Drive folder for sessions without a repository;
+that is a separate project.
+
+**How do I see what the assistant did this week?**
+Open the dashboard artifact (URL in `config/assistant.yaml`), or read
+`ops/log/<YYYY-MM>.jsonl`, or filter the `log` tab of the Sheet.

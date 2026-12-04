@@ -1,0 +1,88 @@
+# AI-Native Assistant (boilerplate)
+
+A GitHub template that turns a Claude Code checkout into an operational
+assistant for one person (the *titular*) and one function (a head of operations, a finance lead, a
+consultant's practice...). You talk to one skill, `main-assistant`. It finds
+the skill that owns your request, creates one if none exists, and delegates
+the work to a subagent running the right model at the right effort. Every run
+leaves one log line in a Google Sheet and in this repository.
+
+Nothing runs outside a skill. Nothing runs without going through the
+assistant, except recurring tasks, which are thin wrappers around one skill.
+
+## What you get
+
+| Piece | Where | What it does |
+|---|---|---|
+| Entry skill | `.claude/skills/main-assistant` | Triage, delegation, consolidation, three-line report |
+| Skill factory | `.claude/skills/manage-skill` | Creates/updates role and function skills; asks model, data model, storage and dashboard |
+| Run protocol | `.claude/skills/open-run`, `close-run`, `record-decision` | Config/context load, one log line per run, decisions |
+| Recurring tasks | `tasks/*.yaml`, `.claude/skills/manage-task` | One skill per task, rendered to launchd, GitHub Actions or a cloud task |
+| Mirror and history | `ops/` | Log, decisions, inbox, system and contexts, committed |
+| Reconciliation | `.claude/skills/sync-mirror` | Sheet <-> repo, skills projection, pending flush |
+| Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, skills |
+| Guard | `.claude/hooks/`, `.claude/settings.json` | Denies tools until a skill runs; protects skills and tasks |
+
+## Quick start (10 minutes)
+
+1. Create a repository from this template and clone it.
+2. Make sure the Google Sheets connector is available in your Claude Code
+   session (`/mcp`), and the Claude artifacts connector if you want the
+   dashboard published from the session.
+3. Open the folder in Claude Code and run:
+
+   ```text
+   /setup-assistant
+   ```
+
+   It asks for the assistant's display name, the skill prefix (for example
+   `exec`), the titular, the reply language and the default storage, creates
+   the central Sheet from `templates/central-sheet.md`, publishes the
+   dashboard, fills `config/assistant.yaml` and writes the first log line.
+4. Ask for something:
+
+   ```text
+   fill the Acme security questionnaire from last year's answers
+   ```
+
+   `main-assistant` finds no skill, calls `manage-skill`, which proposes
+   `exec-compliance` (role) and `exec-compliance-answer-questionnaire` (function),
+   asks four intake questions, creates them, and delegates. You get three
+   lines back: `Done:` / `Recorded:` / `Needs you:`.
+5. Make it recurring:
+
+   ```text
+   run exec-it-support-solve-help-tech-questions every weekday at 9
+   ```
+
+   `manage-task` writes `tasks/daily-help-tech.yaml` and loads a launchd job
+   that runs `claude -p "/exec-it-support-solve-help-tech-questions"`.
+
+## Naming
+
+System skills have no prefix (`main-assistant`, `manage-skill`, `open-run`...).
+Your skills are `<prefix>-<role>` for a role (general context of a function,
+e.g. `exec-compliance`) and `<prefix>-<role>-<function>` for one procedure
+(e.g. `exec-compliance-answer-questionnaire`). Claude Code does not allow `:` in
+skill names, so the hyphenated form replaces `exec:compliance:answer-questionnaire`.
+
+## Rules
+
+`CLAUDE.md` holds the nine rules; `.claude/rules/` holds the detail. The short
+version: entry through `main-assistant`, execution only inside skills,
+delegation with the skill's declared model and effort, one log line per run,
+Sheet first and repo mirror second, skills edited only by `manage-skill`,
+tasks edited only by `manage-task`, commits only by the top-level run.
+
+## Documentation
+
+- `docs/architecture.md`: the pieces and how they connect
+- `docs/protocol.md`: a run, step by step, with the exact data written
+- `docs/setup.md`: what `setup-assistant` does and how to do it by hand
+- `docs/faq.md`: renaming the assistant, headless runs, the guard, Drive
+
+## Maintaining the boilerplate itself
+
+Set `ASSISTANT_GUARD=off` in the environment to edit rules, hooks, templates
+or the dashboard source without going through a skill. Never use it for
+operational work.

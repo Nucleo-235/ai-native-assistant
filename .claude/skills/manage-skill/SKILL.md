@@ -1,0 +1,181 @@
+---
+name: manage-skill
+description: >-
+  Creates or updates this assistant's role and function skills
+  (.claude/skills/<prefix>-*): new area of work, new repeatable procedure,
+  change to how a skill works, its model/effort, data model, storage or
+  dashboard panel, or indexing a skill installed outside the repo. Use when
+  main-assistant finds no skill for a request, when the titular says "create
+  an agent/skill/assistant for X", "from now on do Y this way", "change how Z
+  works", "stop storing W", "add a panel for V", or when a worker proposal is
+  accepted. The ONLY skill allowed to write under .claude/skills/. Not for
+  recurring schedules (manage-task) or running the work itself.
+metadata:
+  kind: system
+  requires: [google-sheets, google-drive]
+---
+
+# manage-skill
+
+Runs inline (it asks the titular questions). It is the only writer of
+`.claude/skills/`. It never edits system skills (`kind: system`), rules,
+hooks or templates: those are boilerplate maintenance (`ASSISTANT_GUARD=off`).
+
+Inputs: `request` (item text from main-assistant, the titular's message, or
+an accepted worker proposal) and optional `parent_task_id`.
+
+## Procedure
+
+### 1. Open the run
+
+`task_id = manage-skill-<YYYYMMDD>-<HHMM>-<slug>`; invoke `/open-run` with
+`skill=manage-skill`, that `task_id`, `trigger=chat` (or `task`/`inbox` as
+given). Read `config/assistant.yaml` (`prefix`, `language`, `storage.default`,
+`git.skill_changes`, `drive.*`) and `config/model-policy.yaml`.
+
+### 2. Parse and classify
+
+1. Extract: the area of work (role), the procedure (if any), inputs, outputs,
+   systems touched, what is irreversible or external, what data is produced.
+2. Role vs function (`.claude/rules/skills.md`): a **function** skill when the
+   titular or a task will call that procedure directly; otherwise the variant
+   is a file in the role skill's `references/`. A function skill always needs
+   its role skill; create the role first if missing.
+3. Names: follow `references/naming.md`.
+
+### 3. Check what exists
+
+1. `Glob .claude/skills/<prefix>-*/SKILL.md`; read frontmatter of each.
+2. Same role exists: **extend** it (new reference, new function skill, index
+   entry) instead of creating a parallel role.
+3. Same procedure exists: **update** it; go to "Update mode" below.
+4. A skill installed outside the repo (user or plugin, from the session's
+   available-skills list) already does the procedure: do not duplicate it.
+   Add it to the role skill's `## Reused skills` with when to call it, and
+   stop after step 9 (no new function skill, usually no data).
+
+### 4. Draft
+
+1. Copy `templates/skills/role/` or `templates/skills/function/` to
+   `.claude/skills/<name>/` (SKILL.md and data-schema.yaml).
+2. Replace `{{prefix}}`, `{{role}}`, `{{function}}`, `{{display_name}}`; keep
+   `{{model}}`, `{{effort}}`, `{{tier}}` until intake answers.
+3. Write the body: description (trigger-rich, English, with a "Not for"
+   clause), Scope, Not in scope, Context, Procedure, Data rules, What to log.
+   Remove the HTML guidance comments. Long variants go to `references/*.md`.
+4. Propose the data model: entities, `one_row_per`, fields with types,
+   `sensitive` flags, retention (see `references/data-schema.md`).
+
+### 5. Intake (one AskUserQuestion call)
+
+Ask exactly the four questions of `references/intake.md` in one call, in the
+titular's `language`: (a) model/effort, (b) data model, (c) storage per
+entity, (d) dashboard. Apply the answers; if (b) changed the entity set, ask
+the follow-up storage question the reference describes.
+
+### 6. Write
+
+1. `SKILL.md`: frontmatter `model`, `effort`, `metadata.tier`,
+   `metadata.storage` (one entry per entity), `metadata.dashboard`,
+   `metadata.requires`, `metadata.context: ops/contexts/<role>.md`.
+2. `data-schema.yaml`: the agreed entities with their `storage`. No data
+   kept: `entities: {}`; `metadata.storage: {}`.
+3. `references/*.md` as drafted.
+4. Function skill: add a line to the role skill's `## Function skills`:
+   `- /<name>: <one-line when to use>`.
+
+### 7. Create storage
+
+Per entity, per `references/data-schema.md` "Creating storage": `repo` (mkdir,
+csv header or empty jsonl), `sheet` (own spreadsheet, one tab per entity,
+header row), `drive` (folder under `drive.root_folder_id`), `both`, `none`.
+Write the resulting ids back into `metadata.storage` and `data-schema.yaml`;
+for Drive also set `drive.roles.<role>: <folder_id>` in
+`config/assistant.yaml`. A connector that is missing or fails: keep the
+entity as `repo` for now, and list "create <entity> on <sheet|drive>" under
+`Needs you:`.
+
+### 8. Context file
+
+If `ops/contexts/<role>.md` does not exist, create it from
+`templates/skills/context.md` (sections: `updated:` header, Facts, Rules,
+Open items, Learnings). Fill Facts and Rules only from what the titular said.
+
+### 9. Dashboard
+
+If (d) is yes, append one entry per panel to `dashboard/panels.yaml` (create
+the file with `panels:` if missing):
+
+```yaml
+  - id: <name>-<panel-slug>
+    skill: <name>
+    title: <title in English>
+    source: entity:<entity>    # log | entity:<name> | sheet:<tab>
+    fields: [status, received_at]
+    aggregation: count by status   # count by <field> | count per week | last N | sum <field> by <field>
+    order: <next integer>
+```
+
+Set `metadata.dashboard` to the panel id (first panel if several). Note in the
+result that `/sync-mirror` must republish the dashboard.
+
+### 10. Validate (all must pass before committing)
+
+- [ ] Name matches `^<prefix>-[a-z0-9]+(-[a-z0-9]+)*$`, folder name == `name`.
+- [ ] Frontmatter has `name`, `description`, `model` (haiku|sonnet|opus|fable),
+      `effort` (low|medium|high|xhigh|max), `metadata.kind` (role|function),
+      `prefix`, `role`, `function` (function skills only), `tier`, `context`,
+      `storage`, `dashboard`, `requires`.
+- [ ] First body line is exactly
+      `Run protocol: start with /open-run (role: <role>), end with /close-run.`
+- [ ] Every entity in `data-schema.yaml` has a matching key in
+      `metadata.storage` with the same `where`/path/ids, and vice versa.
+- [ ] Every `sensitive: true` field is a `url` (link-only).
+- [ ] No `{{` placeholders and no `<!--` comments left.
+- [ ] No personal data, credentials or client documents in examples (use
+      `Acme`, `<link>`, `<id>`).
+- [ ] `metadata.dashboard` id exists in `dashboard/panels.yaml` (or `none`).
+- [ ] SKILL.md under ~180 lines.
+
+### 11. Projection
+
+Invoke `/sync-mirror` with `step=projection` so the `skills` tab and
+`ops/skills.yaml` include the new or changed skill. If it cannot run now, say
+so in the summary (`"projection":"pending"`).
+
+### 12. Commit
+
+Stage `.claude/skills/<name>/` (and the role skill if touched),
+`ops/contexts/<role>.md`, `dashboard/panels.yaml`, `config/assistant.yaml` if
+changed, and new `data/` folders. Subject:
+`skill(<name>): create <one line>` or `skill(<name>): update <one line>`.
+
+- `git.skill_changes: direct`: commit on the current branch.
+- `git.skill_changes: pr`: `git switch -c skill/<name>`, commit, `git push -u
+  origin skill/<name>`, `gh pr create --fill`, switch back to the original
+  branch. The skill is usable only after merge: tell main-assistant to run the
+  item in the role skill meanwhile, or report it under `Needs you:`.
+
+### 13. Close
+
+Invoke `/close-run` with `task_id`, `status`, summary e.g.
+`Created exec-compliance-answer-questionnaire. {"skills":["exec-compliance","exec-compliance-answer-questionnaire"],"entities":{"form":"repo","answer":"sheet"},"dashboard":"exec-compliance-answer-questionnaire-by-status"}`.
+No separate commit of the log line here: main-assistant's `close-run` commits
+`ops/`. Return to the caller: the skill name(s) to delegate to, and anything
+for `Needs you:`.
+
+## Update mode
+
+1. Read the current SKILL.md, data-schema.yaml, references.
+2. Apply the requested change; keep everything else.
+3. Re-ask only the intake questions the change affects: new procedure or
+   different risk -> (a); new or changed data -> (b) and (c); new data or the
+   titular mentions the dashboard -> (d). Nothing affected: no question.
+4. Data model changes never delete stored data: new fields are appended
+   (csv header gets the new column at the end; existing rows stay), removed
+   fields are marked `deprecated: true` in the schema.
+5. Steps 7-13 as above, with `update` in the commit subject.
+
+References: `references/intake.md` (AskUserQuestion payload, applying
+answers), `references/naming.md` (names, examples, collisions),
+`references/data-schema.md` (entities, field types, storage creation).

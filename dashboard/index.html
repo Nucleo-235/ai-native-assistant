@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{display_name}} — Dashboard</title>
+<style>
+/* VOICE: operational instrument panel; calm, factual, newest first.
+   IDEA: a control-room run sheet: one row of gauges, then the ledger.
+   PICTURE: the status tile row and the live run log carry the first screen.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; system sans only (no external fonts).
+   LAYOUT: header, tiles, log full width, inbox + decisions side by side, skills, extra panels. Stacks below 900px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#17181a,#e9eaec);
+  --muted:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d6d8dc,#2e3136);--accent:#ff4f00;
+  --series-1:light-dark(#257de0,#338ced);--track:light-dark(#eef0f3,#26292d);
+  --ok:light-dark(#006c10,#3fcf55);--ok-dot:#0aac23;--err:light-dark(#b3282a,#f07a7b);--err-dot:#dc3c3d;
+  --warn:light-dark(#7a5000,#fbb315);--warn-dot:#fbb315}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:1320px;margin:0 auto}
+header.band{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:8px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;text-wrap:balance;font-weight:650}
+h2{font-size:17px;margin:0 0 12px;font-weight:650}
+.meta{color:var(--muted);font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.meta .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}button.small{min-height:32px;font-size:13px;padding:4px 10px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#banner:empty{display:none}
+.msg{border-radius:10px;padding:10px 14px;margin:0 0 8px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.msg.warn{border-color:var(--warn-dot)}.msg.error{border-color:var(--err-dot)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.tile .lab{color:var(--muted);font-size:13px}
+.tile .val{font-size:clamp(24px,3vw,32px);font-weight:600;line-height:1.15;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tile .sub{font-size:13px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stack-v>*+*{margin-top:16px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-weight:500;font-size:13px;border-bottom:1px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+td.num{text-align:right;font-variant-numeric:tabular-nums}td.t{white-space:nowrap;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn-dot)}
+.pill.s-ok{color:var(--ok)}.pill.s-ok::before{background:var(--ok-dot)}
+.pill.s-err{color:var(--err)}.pill.s-err::before{background:var(--err-dot);border-radius:2px}
+.pill.s-warn{color:var(--warn)}
+a.ext{color:var(--series-1);display:inline-flex;padding:4px}a.ext svg{width:16px;height:16px}
+.group+.group{margin-top:14px}.group h3{font-size:14px;margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.group h3 .n{color:var(--muted);font-weight:400}
+.item{border-top:1px solid var(--line);padding:8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.item .req{white-space:pre-wrap;overflow-wrap:anywhere}.item .sm{font-size:13px;color:var(--muted)}
+.item .acts{display:flex;gap:6px;align-items:start}
+form.inbox{display:grid;gap:8px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+form.inbox .row{display:flex;flex-wrap:wrap;gap:8px}form.inbox .row>*{flex:1 1 160px}
+label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+.status-line{font-size:13px;color:var(--muted);min-height:1.5em}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:13px}
+.bar .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.bar .tr{height:14px;position:relative}.bar .f{position:absolute;inset:0 auto 0 0;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}
+.bar:hover .f{filter:brightness(1.15)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar .f{transition:width .3s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div><h1 id="title">Assistant dashboard</h1>
+    <div class="meta"><span class="dot" aria-hidden="true"></span><span id="source"></span><span id="fresh">Loading…</span></div></div>
+  <button id="refresh" type="button">Refresh</button>
+</header>
+<div class="band" style="padding-top:8px;padding-bottom:0"><div id="banner" role="status"></div></div>
+<section class="band" style="padding-top:12px" aria-label="Status"><div class="tiles" id="tiles"></div></section>
+<section class="band" style="padding-top:0"><div class="card">
+  <h2>Recent runs</h2>
+  <div class="filters">
+    <select id="f-skill" aria-label="Filter by skill"></select>
+    <select id="f-trigger" aria-label="Filter by trigger"></select>
+    <select id="f-status" aria-label="Filter by status"></select>
+  </div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Skill</th><th>Trigger</th><th>Status</th><th>Summary</th><th>Link</th></tr></thead><tbody id="log-body"></tbody></table></div>
+</div></section>
+<section class="band grid2" style="padding-top:0">
+  <div class="card"><h2>Inbox</h2><div id="inbox"></div>
+    <form class="inbox" id="inbox-form" novalidate>
+      <label>New request<textarea id="in-request" rows="3" required></textarea></label>
+      <div class="row">
+        <label>Target skill<select id="in-skill"></select></label>
+        <label>Priority<select id="in-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+      </div>
+      <div class="row"><button type="submit" id="in-send">Add to inbox</button></div>
+      <div class="status-line" id="in-status" aria-live="polite"></div>
+    </form>
+  </div>
+  <div class="card"><h2>Recent decisions</h2><div id="decisions"></div></div>
+</section>
+<section class="band" style="padding-top:0"><div class="card">
+  <h2>Skills</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Kind</th><th>Role</th><th>Function</th><th>Model</th><th>Effort</th><th>Dashboard</th><th>Last run</th><th>Status</th></tr></thead><tbody id="skills-body"></tbody></table></div>
+</div></section>
+<section class="band panels" style="padding-top:0" id="panels-root" aria-label="Additional panels"></section>
+
+<template id="ext-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5"/></svg></template>
+
+<!-- Extra panels. Filled from dashboard/panels.yaml by sync-mirror / manage-skill (JSON; write each < as <).
+     Entry: {id, title, source: "log"|"entity:<name>"|"sheet:<tab>", fields: [..], aggregation: "count_by:<field>"|"latest"|"list", order, sheetId?, tab?, limit?} -->
+<script id="panels" type="application/json">[]</script>
+
+<!-- Capability declaration for this page, applied with the artifacts MCP tool declare_capabilities
+     (it is NOT read by the runtime from here; setup-assistant copies the entry matching data_source).
+     "server" must equal CONFIG.sheetsServer, the Google Sheets connector's display name. -->
+<script id="capabilities" type="application/json">
+{"sheet":{"mcp":{"servers":[{"server":"Google Sheets","tools":["get_values","append_values"]}]}},
+ "db":{"db":{},"user":{}}}
+</script>
+
+<script>
+{
+// ---------------------------------------------------------------- configuration
+// setup-assistant substitutes the {{...}} placeholders before publishing.
+const CONFIG = {
+  assistantName: "{{display_name}}",
+  prefix: "{{prefix}}",
+  spreadsheetId: "{{spreadsheet_id}}",
+  dataSource: "{{data_source}}",      // "sheet" | "db"
+  refreshSeconds: 120,
+  sheetsServer: "{{sheets_connector_name}}", // connector display name (config sheets.connector_name); must match the capability declaration
+};
+const TABS = ["log", "decisions", "inbox", "system", "skills"];
+const HEADERS = {
+  log: ["ts","assistant","skill","task_id","trigger","model","effort","status","summary","link","pending_sync"],
+  decisions: ["date","skill","decision","rationale_link","status"],
+  inbox: ["ts","source","request","target_skill","status","result_link"],
+  system: ["key","value"],
+  skills: ["name","kind","role","function","model","effort","storage","dashboard","last_run","status"],
+};
+const INBOX_STATUSES = ["open","in_progress","manual","candidate","done"];
+const placeholder = v => /^\{\{.*\}\}$/.test(String(v));
+
+// ---------------------------------------------------------------- small helpers (all text via textContent)
+const $ = id => document.getElementById(id);
+function el(tag, props, kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null) continue;
+    if (k === "text") n.textContent = String(v);
+    else if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, String(v));
+  }
+  for (const c of [].concat(kids ?? [])) if (c != null) n.append(c);
+  return n;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tsOf = r => { const t = Date.parse(r.ts || r.date || r.last_run || ""); return isNaN(t) ? -Infinity : t; };
+const newestFirst = rows => [...rows].sort((a, b) => tsOf(b) - tsOf(a));
+const isTrue = v => /^(true|1|yes)$/i.test(String(v ?? "").trim());
+function fmtTs(s) {
+  const t = Date.parse(s || "");
+  if (isNaN(t)) return s || "";
+  const opts = /T/.test(s) ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
+  return new Date(t).toLocaleString(undefined, opts);
+}
+function statusClass(s) {
+  s = String(s || "").toLowerCase();
+  if (["ok", "done", "active"].includes(s)) return "s-ok";
+  if (s === "error") return "s-err";
+  return "s-warn";
+}
+const pill = s => el("span", { class: "pill " + statusClass(s), text: s || "—" });
+function linkIcon(url, label) {
+  url = String(url || "").trim();
+  if (!/^https:\/\//i.test(url)) return url ? el("span", { class: "sm", text: url }) : "";
+  const a = el("a", { class: "ext", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": label || "Open link", title: url });
+  a.append($("ext-icon").content.cloneNode(true));
+  return a;
+}
+function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+function withTimeout(p, ms) { return Promise.race([p, sleep(ms).then(() => { throw { code: "timeout", message: "No answer after " + ms / 1000 + " s" }; })]); }
+// Capability namespaces resolve later than the first script run; wait briefly for window.claude.
+async function use(name) {
+  for (let i = 0; i < 20 && !(window.claude && window.claude.use); i++) await sleep(250);
+  if (!(window.claude && window.claude.use)) return null;
+  try { return await window.claude.use(name); } catch { return null; }
+}
+
+// ================================================================ DATA ACCESS LAYER
+// One interface, two adapters:
+//   init()                               -> {ok, msg?}   resolve the capability, detect write access
+//   loadTabs(tabs, {spreadsheetId, fresh}) -> {data:{tab:[rows]}, headers:{tab:[cols]}, errors:{tab:msg}, storedAt}
+//   appendRow(tab, rowObject, headers)   -> Promise      used only by the inbox form
+//   writable                             -> boolean      false = inbox form is read-only
+// Rows are plain objects keyed by the Sheet column headers; every value is a string.
+
+function toObjects(values) {
+  if (!Array.isArray(values) || !values.length) return { headers: [], rows: [] };
+  const headers = values[0].map(h => String(h ?? "").trim());
+  const rows = values.slice(1)
+    .filter(r => Array.isArray(r) && r.some(c => c !== "" && c != null))
+    .map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] == null ? "" : String(r[i])])));
+  return { headers, rows };
+}
+// get_values mirrors spreadsheets.values.get: {range, majorDimension, values:[[...]]}.
+function valuesOf(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.values)) return payload.values;
+  if (payload && Array.isArray(payload.valueRanges)) return payload.valueRanges[0]?.values || [];
+  return [];
+}
+function mcpMessage(e, s) {
+  switch (e && e.code) {
+    case "needs_reauth": return `Reconnect ${s} in claude.ai Settings → Connectors.`;
+    case "server_not_connected": return `Add the ${s} connector in claude.ai Settings → Connectors.`;
+    case "selection_required": return `Choose which ${s} connector this page should use when claude.ai asks.`;
+    case "not_in_manifest": case "approval_required": case "consent_required":
+      return `${s} is not allowed for this page in this view. Allow it when claude.ai asks, then refresh.`;
+    case "blocked_by_policy": return `Your organization blocks ${s} for this page.`;
+    case "server_unavailable": return `${s} did not answer; the next refresh will try again.`;
+    case "tool_error": return `${s} reported an error: ${e.message || "unknown"}`;
+    case "not_granted": case "capability_disabled": case "capability_removed":
+      return "Connectors are not available in this view of the page.";
+    default: return `${s} failed (${(e && e.code) || "unknown error"}).`;
+  }
+}
+function dbMessage(e, tab) {
+  switch (e && e.code) {
+    case "timeout": return `Collection "${tab}" cannot be reached yet.`;
+    case "revoked": case "not_granted": case "capability_disabled": return "The artifact database is not available in this view.";
+    case "resource_exhausted": return "The artifact database is busy; the next refresh will try again.";
+    default: return `Collection "${tab}" failed (${(e && e.code) || "unknown error"}).`;
+  }
+}
+
+// --- Adapter: Google Sheet through the viewer's Google Sheets connector (capability "mcp").
+const SheetAdapter = {
+  name: "Google Sheet", mcp: null, writable: false,
+  async init() {
+    this.mcp = await use("mcp");
+    if (!this.mcp) return { ok: false, msg: `The ${CONFIG.sheetsServer} connector capability is unavailable in this view (signed out, not granted, or not declared). Nothing can load from the Sheet.` };
+    try {
+      const lt = await this.mcp.listTools(CONFIG.sheetsServer);
+      const srv = (lt.servers || []).find(s => s.server === CONFIG.sheetsServer);
+      this.writable = !!srv && (srv.tools || []).some(t => t.name === "append_values");
+    } catch { this.writable = false; }
+    return { ok: true };
+  },
+  async loadTabs(tabs, { spreadsheetId = CONFIG.spreadsheetId, fresh = false } = {}) {
+    const out = { data: {}, headers: {}, errors: {}, storedAt: null };
+    await Promise.all(tabs.map(async tab => {
+      try {
+        const r = await this.mcp.callTool(CONFIG.sheetsServer, "get_values",
+          { spreadsheetId, range: `${tab}!A:Z` },
+          { cache: { staleTime: 60000, gcTime: 600000, refresh: fresh } });
+        const { headers, rows } = toObjects(valuesOf(r.payload));
+        out.data[tab] = rows; out.headers[tab] = headers;
+        if (r.cache && r.cache.storedAt) out.storedAt = Math.min(out.storedAt ?? Infinity, r.cache.storedAt);
+      } catch (e) { out.errors[tab] = mcpMessage(e, CONFIG.sheetsServer); }
+    }));
+    return out;
+  },
+  async appendRow(tab, row, headers) {
+    const order = headers && headers.length ? headers : HEADERS[tab];
+    await this.mcp.callTool(CONFIG.sheetsServer, "append_values",
+      { spreadsheetId: CONFIG.spreadsheetId, range: `${tab}!A:Z`, values: [order.map(h => row[h] ?? "")] },
+      { cache: false });
+    await this.mcp.invalidate(CONFIG.sheetsServer, "get_values").catch(() => {});
+  },
+};
+
+// --- Adapter: artifact database (capability "db"), fed by sync-mirror via db_write.
+// One collection per tab (log, decisions, inbox, system, skills, plus panel tabs); one document per row,
+// keyed by the Sheet column names.
+const DbAdapter = {
+  name: "artifact database", db: null, writable: true,
+  async init() {
+    this.db = await use("db");
+    if (!this.db) return { ok: false, msg: "The artifact database (db capability) is unavailable in this view (signed out or not declared)." };
+    const user = await use("user");
+    if (user && user.can) { try { if (await user.can("data.write") === false) this.writable = false; } catch {} }
+    return { ok: true };
+  },
+  async loadTabs(tabs) {
+    const out = { data: {}, headers: {}, errors: {}, storedAt: null };
+    await Promise.all(tabs.map(async tab => {
+      try {
+        const snap = await withTimeout(this.db.collection(tab.replace(/[^A-Za-z0-9_.~:@+-]/g, "_")).get(), 10000);
+        out.data[tab] = snap.docs.map(d => Object.fromEntries(Object.entries(d.data() || {})
+          .map(([k, v]) => [k, v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v)])));
+        out.headers[tab] = HEADERS[tab] || Object.keys(out.data[tab][0] || {});
+      } catch (e) { out.errors[tab] = dbMessage(e, tab); }
+    }));
+    return out;
+  },
+  async appendRow(tab, row) { await this.db.collection(tab).add(row); },
+};
+// ================================================================ end of data access layer
+
+const adapter = CONFIG.dataSource === "db" ? DbAdapter : SheetAdapter;
+const state = { data: {}, headers: {}, errors: {}, extra: {}, extraErrors: {}, storedAt: null, ready: false };
+const banners = [];
+let PANELS = [];
+try { PANELS = JSON.parse($("panels").textContent || "[]"); if (!Array.isArray(PANELS)) throw 0; }
+catch { PANELS = []; banners.push({ kind: "warn", text: "The panels block is not valid JSON; extra panels are skipped." }); }
+
+// ---------------------------------------------------------------- rendering
+function renderBanner() {
+  const box = $("banner"); box.replaceChildren();
+  const msgs = [...banners];
+  const errs = Object.entries(state.errors);
+  if (errs.length && errs.length === TABS.length && new Set(errs.map(e => e[1])).size === 1)
+    msgs.push({ kind: "error", text: errs[0][1] + " Reload the page after fixing it." });
+  else for (const [tab, m] of errs) msgs.push({ kind: "warn", text: `Tab "${tab}": ${m} Showing what loaded.` });
+  for (const m of msgs) box.append(el("p", { class: "msg " + m.kind, text: m.text }));
+}
+const rows = tab => state.data[tab] || [];
+const ownSkills = () => rows("skills").filter(s => String(s.name || "").startsWith(CONFIG.prefix + "-"));
+
+function tile(label, value, sub) {
+  return el("div", { class: "tile" }, [el("div", { class: "lab", text: label }), el("div", { class: "val", text: value }), el("div", { class: "sub" }, sub)]);
+}
+function renderTiles() {
+  const log = newestFirst(rows("log"));
+  const since = weekStart();
+  const week = log.filter(r => tsOf(r) >= since);
+  const by = t => week.filter(r => r.trigger === t).length;
+  const last = log[0];
+  $("tiles").replaceChildren(
+    tile("Last run", last ? last.skill || "—" : "—", last ? [fmtTs(last.ts), " · ", pill(last.status)] : "No runs logged yet"),
+    tile("Runs this week", String(week.length), `chat ${by("chat")} · task ${by("task")} · inbox ${by("inbox")}`),
+    tile("Errors this week", String(week.filter(r => r.status === "error").length), "status = error since Monday"),
+    tile("Pending sync", String(log.filter(r => isTrue(r.pending_sync)).length), "rows only in the repo mirror"),
+    tile("Skills active", String(ownSkills().filter(s => s.status === "active").length), `${CONFIG.prefix}-* skills`),
+  );
+}
+
+const filters = { skill: "", trigger: "", status: "" };
+function fillSelect(sel, label, values, current) {
+  sel.replaceChildren(el("option", { value: "", text: "All " + label }), ...values.map(v => el("option", { value: v, text: v })));
+  sel.value = values.includes(current) ? current : "";
+}
+function renderLogFilters() {
+  const log = rows("log");
+  const uniq = k => [...new Set(log.map(r => r[k]).filter(Boolean))].sort();
+  fillSelect($("f-skill"), "skills", uniq("skill"), filters.skill);
+  fillSelect($("f-trigger"), "triggers", uniq("trigger"), filters.trigger);
+  fillSelect($("f-status"), "statuses", uniq("status"), filters.status);
+}
+function renderLog() {
+  const list = newestFirst(rows("log")).filter(r =>
+    (!filters.skill || r.skill === filters.skill) && (!filters.trigger || r.trigger === filters.trigger) && (!filters.status || r.status === filters.status)).slice(0, 50);
+  const body = $("log-body");
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "empty", text: state.ready ? "No runs match." : "Loading…" }))); return; }
+  body.replaceChildren(...list.map(r => el("tr", { title: r.task_id || null }, [
+    el("td", { class: "t", text: fmtTs(r.ts) }), el("td", { text: r.skill }), el("td", { text: r.trigger }),
+    el("td", {}, pill(r.status)), el("td", { text: r.summary }), el("td", {}, linkIcon(r.link, "Open run output")),
+  ])));
+}
+
+function promptOf(request) {
+  const m = String(request || "").match(/^\s*prompt:\s?([\s\S]*)$/im);
+  return m ? m[1].trim() : "";
+}
+function copyButton(text, status) {
+  return el("button", { type: "button", class: "small", text: "Copy prompt", onclick: async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch { b.textContent = "Copy blocked"; status.textContent = "Select the prompt text above and copy it by hand."; }
+    setTimeout(() => { b.textContent = "Copy prompt"; }, 2000);
+  } });
+}
+function renderInbox() {
+  const box = $("inbox"); box.replaceChildren();
+  const items = newestFirst(rows("inbox"));
+  if (!items.length) { box.append(el("p", { class: "empty", text: state.ready ? "Inbox is empty." : "Loading…" })); return; }
+  for (const st of INBOX_STATUSES) {
+    const group = items.filter(r => r.status === st);
+    if (!group.length && st === "done") continue;
+    const g = el("div", { class: "group" }, el("h3", {}, [pill(st), el("span", { class: "n", text: String(group.length) })]));
+    for (const r of (st === "done" ? group.slice(0, 10) : group)) {
+      const sm = el("div", { class: "sm", text: [fmtTs(r.ts), r.source, r.target_skill || "unassigned"].filter(Boolean).join(" · ") });
+      const prompt = st === "manual" ? promptOf(r.request) : "";
+      g.append(el("div", { class: "item" }, [
+        el("div", {}, [el("div", { class: "req", text: r.request }), sm]),
+        el("div", { class: "acts" }, [prompt ? copyButton(prompt, sm) : null, linkIcon(r.result_link, "Open result")]),
+      ]));
+    }
+    if (!group.length) g.append(el("p", { class: "empty", text: "None." }));
+    box.append(g);
+  }
+}
+
+function renderDecisions() {
+  const list = newestFirst(rows("decisions")).slice(0, 20);
+  const box = $("decisions");
+  if (!list.length) { box.replaceChildren(el("p", { class: "empty", text: state.ready ? "No decisions recorded." : "Loading…" })); return; }
+  box.replaceChildren(...list.map(d => el("div", { class: "item" }, [
+    el("div", {}, [el("div", { class: "req", text: d.decision }), el("div", { class: "sm" }, [fmtTs(d.date), " · ", d.skill || "", " · ", pill(d.status)])]),
+    el("div", { class: "acts" }, linkIcon(d.rationale_link, "Open rationale")),
+  ])));
+}
+
+function renderSkills() {
+  const list = ownSkills().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const body = $("skills-body");
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 9, class: "empty", text: state.ready ? `No ${CONFIG.prefix}-* skills yet.` : "Loading…" }))); return; }
+  body.replaceChildren(...list.map(s => el("tr", {}, [
+    el("td", { text: s.name }), el("td", { text: s.kind }), el("td", { text: s.role }), el("td", { text: s.function }),
+    el("td", { text: s.model }), el("td", { text: s.effort }), el("td", { text: s.dashboard }),
+    el("td", { class: "t", text: fmtTs(s.last_run) }), el("td", {}, pill(s.status)),
+  ])));
+  const sel = $("in-skill"), cur = sel.value;
+  sel.replaceChildren(el("option", { value: "", text: "Let the assistant decide" }), ...list.filter(s => s.status === "active").map(s => el("option", { value: s.name, text: s.name })));
+  sel.value = cur;
+}
+
+// ---------------------------------------------------------------- extensible panels
+function panelTab(p) {
+  const src = String(p.source || "");
+  if (src === "log") return null;
+  if (src.startsWith("sheet:")) return src.slice(6);
+  if (src.startsWith("entity:")) return p.tab || src.slice(7);
+  return undefined;
+}
+const panelKey = p => (p.sheetId || CONFIG.spreadsheetId) + "|" + panelTab(p);
+async function loadPanelData(fresh) {
+  const groups = {};
+  for (const p of PANELS) { const t = panelTab(p); if (t) (groups[p.sheetId || CONFIG.spreadsheetId] ||= new Set()).add(t); }
+  for (const [sid, tabs] of Object.entries(groups)) {
+    const r = await adapter.loadTabs([...tabs], { spreadsheetId: sid, fresh });
+    for (const t of tabs) { state.extra[sid + "|" + t] = r.data[t]; state.extraErrors[sid + "|" + t] = r.errors[t]; }
+  }
+}
+function barChart(counts) {
+  let entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (entries.length > 12) { const rest = entries.slice(11).reduce((s, e) => s + e[1], 0); entries = [...entries.slice(0, 11), ["Other", rest]]; }
+  const max = Math.max(1, ...entries.map(e => e[1]));
+  const total = entries.reduce((s, e) => s + e[1], 0);
+  return el("div", { class: "bars", role: "list" }, entries.map(([k, v]) => {
+    const f = el("div", { class: "f" }); f.style.width = (v / max * 100).toFixed(1) + "%";
+    return el("div", { class: "bar", role: "listitem", title: `${k}: ${v} (${Math.round(v / total * 100)}%)` },
+      [el("span", { class: "k", text: k }), el("div", { class: "tr" }, f), el("span", { class: "v", text: String(v) })]);
+  }));
+}
+function renderPanel(p) {
+  const card = el("div", { class: "card", id: "panel-" + String(p.id || "").replace(/[^A-Za-z0-9-]/g, "") }, el("h2", { text: p.title || p.id || "Panel" }));
+  const tab = panelTab(p);
+  if (tab === undefined) { card.append(el("p", { class: "empty", text: `Unknown source "${p.source}".` })); return card; }
+  const data = tab === null ? rows("log") : state.extra[panelKey(p)];
+  const err = tab === null ? state.errors.log : state.extraErrors[panelKey(p)];
+  if (err) card.append(el("p", { class: "msg warn", text: err }));
+  if (!data) { card.append(el("p", { class: "empty", text: "Loading…" })); return card; }
+  const fields = Array.isArray(p.fields) && p.fields.length ? p.fields : Object.keys(data[0] || {}).slice(0, 5);
+  const agg = String(p.aggregation || "list");
+  if (!data.length) card.append(el("p", { class: "empty", text: "No rows yet." }));
+  else if (agg.startsWith("count_by:")) {
+    const field = agg.slice(9), counts = {};
+    for (const r of data) { const k = r[field] || "(blank)"; counts[k] = (counts[k] || 0) + 1; }
+    card.append(barChart(counts));
+  } else if (agg === "latest") {
+    const r = newestFirst(data)[0] || data[data.length - 1];
+    card.append(tile(fields[0] || "Latest", r[fields[0]] || "—", fields.slice(1).map(f => r[f]).filter(Boolean).join(" · ") || fmtTs(r.ts || r.date)));
+  } else {
+    const list = newestFirst(data).slice(0, p.limit || 20);
+    card.append(el("div", { class: "scroll" }, el("table", { class: "stack" }, [
+      el("thead", {}, el("tr", {}, fields.map(f => el("th", { text: f })))),
+      el("tbody", {}, list.map(r => el("tr", {}, fields.map(f => el("td", {}, /^https:\/\//i.test(r[f] || "") ? linkIcon(r[f], f) : String(r[f] ?? "")))))),
+    ])));
+  }
+  return card;
+}
+function renderPanels() {
+  const sorted = [...PANELS].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+  $("panels-root").replaceChildren(...sorted.map(renderPanel));
+}
+
+function renderAll() { renderBanner(); renderTiles(); renderLogFilters(); renderLog(); renderInbox(); renderDecisions(); renderSkills(); renderPanels(); }
+
+// ---------------------------------------------------------------- inbox form
+function setFormEnabled(on) { for (const id of ["in-request", "in-skill", "in-priority", "in-send"]) $(id).disabled = !on; }
+$("inbox-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const req = $("in-request").value.trim(), status = $("in-status");
+  if (!req) { status.textContent = "Write the request first."; $("in-request").focus(); return; }
+  const row = {
+    ts: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), source: "dashboard",
+    request: req + "\npriority: " + $("in-priority").value,   // inbox has no priority column; it travels in the request
+    target_skill: $("in-skill").value, status: "open", result_link: "",
+  };
+  setFormEnabled(false); status.textContent = "Sending…";
+  try {
+    await adapter.appendRow("inbox", row, state.headers.inbox);
+    $("in-request").value = ""; status.textContent = "Added. The next process-inbox run picks it up.";
+    await refresh(true);
+  } catch (err) {
+    const code = err && err.code;
+    status.textContent = code === "server_unavailable" || code === "upstream_error"
+      ? "No confirmation from the Sheet; the row may have been written. Refresh and check before sending again."
+      : code === "invalid_argument" ? "You do not have write access to this dashboard's data."
+      : "Could not add the request: " + (CONFIG.dataSource === "db" ? dbMessage(err, "inbox") : mcpMessage(err, CONFIG.sheetsServer));
+  } finally { setFormEnabled(adapter.writable); }
+});
+
+// ---------------------------------------------------------------- load + refresh
+let loading = false;
+async function refresh(fresh) {
+  if (loading) return; loading = true; $("refresh").disabled = true;
+  try {
+    const r = await adapter.loadTabs(TABS, { fresh });
+    for (const t of TABS) if (r.data[t]) { state.data[t] = r.data[t]; state.headers[t] = r.headers[t]; }
+    state.errors = r.errors; state.storedAt = r.storedAt; state.ready = true;
+    await loadPanelData(fresh);
+    const t = r.storedAt ? new Date(r.storedAt) : new Date();
+    $("fresh").textContent = (r.storedAt ? "Cached at " : "Updated ") + t.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  } finally { loading = false; $("refresh").disabled = false; renderAll(); }
+}
+
+async function start() {
+  const name = placeholder(CONFIG.assistantName) ? "Assistant" : CONFIG.assistantName;
+  document.title = name + " — Dashboard";
+  $("title").textContent = name;
+  $("source").textContent = "Source: " + adapter.name;
+  for (const [id, key] of [["f-skill", "skill"], ["f-trigger", "trigger"], ["f-status", "status"]])
+    $(id).addEventListener("change", e => { filters[key] = e.target.value; renderLog(); });
+  $("refresh").addEventListener("click", () => refresh(true));
+  setFormEnabled(false); renderAll();
+
+  if (CONFIG.dataSource !== "db" && placeholder(CONFIG.spreadsheetId)) {
+    banners.push({ kind: "error", text: "This page has not been configured: the spreadsheet id is still a placeholder. Run /setup-assistant to publish it." });
+    $("fresh").textContent = "Not configured"; state.ready = true; renderAll(); return;
+  }
+  const init = await adapter.init();
+  if (!init.ok) {
+    banners.push({ kind: "error", text: init.msg + (CONFIG.dataSource === "db" ? "" : " Fallback: set dashboard.data_source to db and run /sync-mirror.") });
+    $("fresh").textContent = "Unavailable"; state.ready = true; renderAll(); return;
+  }
+  if (!adapter.writable) banners.push({ kind: "info", text: CONFIG.dataSource === "db"
+    ? "You can read this dashboard but not write to it: the inbox form is read-only. Send new requests through chat."
+    : `The ${CONFIG.sheetsServer} connector cannot append rows from this page, so the inbox form is read-only. Send new requests through chat.` });
+  setFormEnabled(adapter.writable);
+  await refresh(false);
+  setInterval(() => { if (!document.hidden) refresh(false); }, Math.max(30, CONFIG.refreshSeconds) * 1000);
+}
+start();
+}
+</script>
+</body>
+</html>

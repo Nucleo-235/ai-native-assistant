@@ -1,0 +1,57 @@
+# Recurring task rules (R7 in detail)
+
+A task is a thin wrapper around one skill. It carries no logic: the skill
+decides what to do, the task only decides when.
+
+## Definition: `tasks/<name>.yaml`
+
+```yaml
+name: daily-help-tech
+skill: exec-it-support-solve-help-tech-questions   # must exist in .claude/skills/
+args: ""                                          # appended to the prompt
+schedule: "0 9 * * 1-5"                           # cron syntax, local time
+runner: launchd                                   # launchd | github-actions | cloud | manual
+enabled: true
+permission_mode: dontAsk
+allowed_tools:
+  - Skill
+  - Read
+  - Glob
+  - Grep
+  - Write
+  - Edit
+  - "Bash(git *)"
+  - "mcp__<sheets-server>__*"                    # from sheets.mcp_server in config/assistant.yaml
+cloud_task_id: null                               # filled after creating it in the app
+notes: ""
+```
+
+The rendered prompt is always exactly `/<skill> <args>`. (The guard hook also accepts an `Execute ` prefix, but `claude -p` expands the skill only when the prompt starts with `/`.)
+
+## Runners
+
+| Runner | Rendered to | Notes |
+|---|---|---|
+| `launchd` | `~/Library/LaunchAgents/<label>.plist` from `tasks/runners/launchd.plist.tmpl` | Runs `claude -p` from the repo directory on this Mac. Never pass `--bare` (it skips skills and CLAUDE.md). |
+| `github-actions` | `.github/workflows/task-<name>.yml` from `tasks/runners/github-actions.yml.tmpl` | Needs `ANTHROPIC_API_KEY` (or OAuth token) as a repository secret. |
+| `cloud` | Printed prompt from `tasks/runners/cloud-task.prompt.tmpl` | Cloud scheduled tasks cannot be stored in the repo; the titular creates it with `/schedule` and pastes the id into `cloud_task_id`. |
+| `manual` | Nothing | The titular runs `claude -p "/<skill> <args>"` (or types `/<skill> <args>` in a session) by hand. |
+
+## Behaviour of a task run
+
+- The prompt invokes the skill directly, so `main-assistant` is skipped and
+  the guard opens for the turn.
+- The skill still runs `/open-run` and `/close-run`, logs `trigger=task`, and
+  commits once at `close-run` (it is the top-level run).
+- Headless runs are mirror-first: the Sheets connector is usually absent, so
+  writes land in `ops/` and `ops/pending/` with `pending_sync=true`, and the
+  next chat `open-run` or `sync-mirror` flushes them.
+- Nobody can approve an irreversible or external action in a task run. The
+  skill records it in `inbox` with `status=manual` and a ready prompt, and
+  stops there.
+
+## Who may change tasks
+
+Only `manage-task`: it validates the skill exists, writes the YAML, renders
+the runner, loads it (launchd) or prints the instructions (cloud), and
+commits with `task(<name>): ...`.

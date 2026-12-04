@@ -1,0 +1,19 @@
+# Data model of {{prefix}}-{{role}}. Written by manage-skill from the intake
+# answers; read by open-run so every run writes the same shape.
+# Field types: string | text | int | number | bool | date | datetime | enum | url | json
+# sensitive: true  -> link-only (type url). Personal data, credentials and
+# third-party documents are never stored, only linked.
+# storage.where: repo | sheet | drive | both | none
+# Role skills usually keep little data (often only the run log): leave
+# `entities: {}` when the intake answer was "keep nothing".
+
+entities: {}
+#  <entity>:
+#    one_row_per: <plain words, e.g. vendor contract tracked>
+#    fields:
+#      - {name: <entity>_id, type: string, key: true}
+#      - {name: status, type: enum, values: [open, done]}
+#      - {name: updated_at, type: datetime}
+#      - {name: document_link, type: url, sensitive: true}
+#    retention: keep          # keep | days:<n> | until:<event>
+#    storage: {where: repo, path: data/{{prefix}}/{{role}}/<entity>.jsonl}

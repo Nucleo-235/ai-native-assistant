@@ -1,0 +1,30 @@
+# Extra dashboard panels (R8).
+#
+# Written only by manage-skill (when the titular says a skill feeds a panel)
+# and read by sync-mirror, which converts this list to JSON and writes it into
+# the <script id="panels" type="application/json"> block of dashboard/index.html
+# (every "<" escaped as <), then republishes the artifact.
+#
+# One entry per panel:
+#
+#   - id: open-forms                 # unique, lowercase-hyphen; skills reference it in metadata.dashboard
+#     title: Open security forms     # card heading, sentence case
+#     source: entity:form            # log | entity:<name> | sheet:<tab>
+#                                    #   log           -> the central `log` tab
+#                                    #   sheet:<tab>   -> that tab of the central Sheet (or of sheetId)
+#                                    #   entity:<name> -> a skill entity stored on a Sheet; tab = `tab` or <name>
+#     sheetId: "<spreadsheet id>"    # optional; defaults to sheets.spreadsheet_id
+#     tab: forms                     # optional; overrides the tab name for entity sources
+#     fields: [client, status, received_at]   # columns shown (list), or [value, detail...] (latest)
+#     aggregation: count_by:status   # count_by:<field> -> horizontal bar chart of row counts per value
+#                                    # latest           -> stat tile from the newest row (by ts/date)
+#                                    # list             -> table of the newest rows
+#     limit: 20                      # optional, rows shown by `list` (default 20)
+#     order: 10                      # position among extra panels, ascending
+#
+# With dashboard.data_source: db, entity and sheet sources are read from the
+# artifact DB collection named like the tab; sync-mirror mirrors those tabs too.
+# Entities with storage `repo` or `drive` cannot feed a panel until sync-mirror
+# mirrors them into a Sheet tab or DB collection.
+
+panels: []

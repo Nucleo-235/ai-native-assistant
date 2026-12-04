@@ -1,0 +1,39 @@
+# Assistant configuration. Written by /setup-assistant. manage-skill may add
+# entries under drive.roles; everything else changes only through
+# setup-assistant or by hand with ASSISTANT_GUARD=off.
+#
+# Values marked <fill> are required before the first run.
+
+assistant:
+  display_name: "<fill>"        # what reports, hooks and the dashboard call the assistant
+  skill: main-assistant          # entry skill id (rename: see docs/setup.md)
+  prefix: "<fill>"              # e.g. exec -> skills are exec-<role>[-<function>]
+  titular: "<fill>"             # name and function of the person the assistant serves
+  language: en                   # language of replies to the titular (e.g. pt-BR)
+  kit_version: "ai-native-assistant 0.1"
+
+sheets:
+  spreadsheet_id: "<fill>"      # central Sheet (tabs: log, decisions, inbox, system, skills)
+  mcp_server: "<fill>"          # the connector's tool prefix, e.g. mcp__<server-id>
+                                 # (run /mcp or look at a tool name such as mcp__<server>__append_values)
+  connector_name: "Google Sheets"  # the connector's display name as shown in Settings > Connectors;
+                                 # the dashboard artifact calls it by this name
+
+dashboard:
+  artifact_url: ""              # set by setup-assistant after publishing dashboard/index.html
+  data_source: sheet             # sheet (via connector capability) | db (artifact DB fed by sync-mirror)
+
+storage:
+  default: repo                  # default answer offered by manage-skill: repo | sheet | drive | none
+
+drive:
+  root_folder_id: ""            # optional: Drive folder that holds per-role folders
+  roles: {}                      # role -> folder_id, filled by manage-skill when a skill stores on Drive
+
+git:
+  auto_commit: true              # top-level close-run commits ops/ and data/
+  auto_push: false               # sync-mirror pushes when true
+  skill_changes: direct          # direct | pr  (how manage-skill lands skill edits)
+
+repo:
+  url: ""                        # set by setup-assistant (git remote)

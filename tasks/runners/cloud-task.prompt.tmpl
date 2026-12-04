@@ -1,0 +1,29 @@
+Cloud scheduled task for "{{name}}" (runner: cloud)
+=================================================
+
+Cloud scheduled tasks live in the Claude app, not in this repository, so
+/manage-task prints this text instead of writing a runner file.
+
+1. In a Claude Code session, run /schedule and give it the following:
+
+   Repository: {{repo_url}}
+   Cadence:    {{schedule_human}}   (cron: {{schedule}}, {{timezone}})
+   Prompt (paste exactly, nothing before or after it):
+
+{{prompt}}
+
+2. When /schedule returns the task id, tell /manage-task (or run
+   /manage-task set cloud_task_id for {{name}}) so it is stored as
+   `cloud_task_id` in tasks/{{name}}.yaml. Without the id the task cannot be
+   paused or removed from here later.
+
+Notes
+- The prompt only invokes the skill; all logic lives in /{{skill}}.
+- The cloud run has no Google Sheets connector unless the cloud environment
+  provides one, so it writes to ops/ and ops/pending/ (pending_sync=true);
+  the next chat open-run or /sync-mirror flushes those rows to the Sheet.
+- The skill's close-run commits ops/ and data/. Make sure the cloud
+  environment is allowed to push to the repository, or its commits stay on
+  the branch the cloud task creates.
+- Irreversible or external actions are never taken in a task run; they show
+  up in the inbox with status=manual and a ready-to-paste prompt.

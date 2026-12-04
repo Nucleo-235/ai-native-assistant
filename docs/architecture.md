@@ -1,0 +1,83 @@
+# Architecture
+
+## One sentence
+
+The titular talks to `main-assistant`; it routes every request to a skill in
+`.claude/skills/<prefix>-*`, delegates the run to a `worker` subagent with the
+skill's model and effort, and every run leaves one line in the central Sheet
+and in `ops/`.
+
+## Layers
+
+```
+ titular ──chat──▶ main-assistant ──Agent(worker, model, effort)──▶ <prefix>-<role>[-<function>]
+    │                   │  inline                                        │
+    │                   ├─▶ manage-skill / manage-task / record-decision  │ open-run … close-run
+    │                   │                                                │
+ tasks/*.yaml ──claude -p "/<skill>"────────────────────────────────────▶┘
+                                                                         │
+                    ┌────────────────────────────────────────────────────┤
+                    ▼                                                    ▼
+          Google Sheet (log, decisions, inbox, system, skills)     ops/ mirror + data/
+                    ▲                                                    │
+                    └──────────────── sync-mirror ───────────────────────┘
+                    ▼
+            dashboard artifact (reads the Sheet; inbox form writes to it)
+```
+
+1. **Entry.** Chat goes through `main-assistant` (rule R1). A recurring task
+   invokes its skill directly (`/<skill> <args>`), which the guard accepts
+   because the prompt names an existing skill.
+2. **Protocol.** `open-run` loads config, `ops/system.yaml`, the shared and
+   role contexts, the skill's `data-schema.yaml`, detects whether the Sheets
+   connector is present, and flushes `ops/pending/`. `close-run` writes skill
+   data, learnings, the decision (via `record-decision`) and exactly one log
+   line, Sheet first and mirror second, and commits when it is the top-level
+   run.
+3. **Skills.** Role skills hold the general context of a function and index
+   their function skills and any pre-existing skills. Function skills hold one
+   procedure. Only `manage-skill` writes them; it asks for the model tier, the
+   data model (entities and fields), where each entity lives and whether the
+   skill feeds the dashboard. The answers become frontmatter `metadata` and
+   `data-schema.yaml`.
+4. **Delegation.** `main-assistant` calls the Agent tool with
+   `subagent_type: worker` and the per-invocation `model`/`effort` from the
+   skill's frontmatter. The worker returns `RESULT`, `NEEDS_INPUT` or
+   `RE-DELEGATE`. System skills that need to ask the titular run inline.
+5. **Storage.** The Sheet is the live view people can open without Claude;
+   `ops/` is the committed history and the offline fallback; `data/` (or a
+   skill's own Sheet or Drive folder) holds what each skill produces, in the
+   shape its `data-schema.yaml` fixes. The schema of the central Sheet never
+   changes.
+6. **Tasks.** `tasks/<name>.yaml` names one skill and a cadence;
+   `manage-task` renders a launchd job, a GitHub Actions workflow or the text
+   for a cloud scheduled task. Headless runs are mirror-first and the next
+   chat run flushes them to the Sheet.
+7. **Dashboard.** `dashboard/index.html` is published once as a Claude
+   artifact and reads the Sheet live. `dashboard/panels.yaml` lists extra
+   panels per skill; `sync-mirror` flags when a republish is due.
+8. **Guard.** Four hooks enforce R1, R2, R6, R7 and R9 mechanically. The
+   guard is per turn: each user prompt resets it, each `Skill` call opens it.
+
+## Why these choices
+
+- **Repo as source of truth for behaviour, Sheet for live data.** Skills,
+  tasks and the dashboard are code and benefit from history, diffs and
+  templates. Log, decisions and inbox are rows people and the dashboard read
+  live.
+- **No registry tab.** The list of skills is the filesystem. `sync-mirror`
+  writes a generated `skills` tab only so the dashboard can show it.
+- **Model and effort per skill.** Most operational work does not need the
+  largest model. The skill declares what it needs once; the orchestrator
+  applies it on every delegation.
+- **Hooks, not just instructions.** "Always go through the assistant" holds
+  only if the harness refuses the alternative.
+- **One log line per run.** Reporting, the dashboard and the "was it worth
+  it" question all come from the same row.
+
+## Portability
+
+Nothing in `.claude/skills/` of the template names a company or a person.
+Installation-specific values live in `config/assistant.yaml`, the `system`
+tab and `ops/`. Another person creates a repo from the template and runs
+`/setup-assistant`.

@@ -1,0 +1,16 @@
+# Local state
+.DS_Store
+*.log
+.env
+.env.*
+
+# Claude Code local-only settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+# Rendered runners that belong to the machine, not the repo
+tasks/runners/out/
+
+# Never commit secrets or downloaded third-party documents
+**/secrets/
+**/private/

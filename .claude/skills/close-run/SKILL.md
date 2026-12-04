@@ -1,0 +1,103 @@
+---
+name: close-run
+description: >-
+  Run protocol, last step. Closes every skill run of this assistant: checks
+  the skill's data was written, appends learnings to the role context,
+  records a decision through /record-decision, writes exactly one log line
+  (Sheet first, ops/log mirror second, ops/pending fallback), turns
+  procedure-change proposals into inbox candidates for manage-skill, commits
+  ops/ and data/ when this is the top-level run, and returns the
+  Done/Recorded/Needs you report. Use at the end of every run, including
+  workers and task runs. Not for runs that stopped with NEEDS_INPUT or
+  RE-DELEGATE (those do not close).
+user-invocable: true
+disable-model-invocation: false
+metadata:
+  kind: system
+  requires: [google-sheets]
+---
+
+# close-run
+
+Inline protocol step. Sheet mechanics (ranges, upsert, retries, pending file,
+mirror formats): `references/sheet-io.md`.
+
+## Inputs
+
+| Input | Required | Notes |
+|---|---|---|
+| `task_id` | yes | from open-run |
+| `trigger` | yes | `chat` \| `task` \| `inbox` |
+| `status` | yes | `ok` \| `partial` \| `error` |
+| `summary` | yes | English, at most 300 chars in total, including an optional JSON tail, e.g. `Sent 3 reminders. {"items":3}` |
+| `link` | no | URL or repo path of the main output, else `""` |
+| `skill`, `model`, `effort` | yes | the skill's name and its frontmatter `model`/`effort` |
+| `role` | no | for learnings |
+| `data_paths` | no | files the skill wrote (repo storage) |
+| `learnings` | no | short English bullets |
+| `decision` | no | text (+ rationale) for /record-decision |
+| `proposals` | no | procedure changes for skills |
+| `top_level` | yes | `true` only for the run that owns the turn: main-assistant's own close in chat, a task run, or a system skill the titular invoked directly. Workers and inline callees pass `false` |
+| `commit_subject` | no | overrides the default subject (used by sync-mirror) |
+| `mode` | no | from open-run; if absent, detect as open-run step 6 does |
+
+## Procedure (in this order)
+
+1. **Skill data.** The skill already wrote its data. For each `data_paths`
+   entry and each `repo` storage path in its `data-schema.yaml`, check the
+   file exists. Missing: set `status` to `partial` and add
+   `missing data: <path>` to `Needs you`. Do not write skill data here.
+2. **Learnings.** If `learnings` and `role` are set, append to the
+   `## Learnings` section of `ops/contexts/<role>.md`:
+   `- YYYY-MM-DD (<task_id>): <learning>` (one line each), and set the
+   `updated:` header to today. If the file is missing, create it with
+   `updated: <today>` and the sections `## Facts`, `## Rules`,
+   `## Open items`, `## Learnings`.
+3. **Decision.** If `decision` is set, run `Skill(record-decision)` with the
+   text, `skill`, `task_id` and rationale. Keep the line it returns.
+4. **Proposals.** For each proposal write one inbox row (never edit a skill):
+   `{"ts": <now>, "source": <trigger, mapped inbox->chat>, "request": "<skill>: <proposal, max 300 chars>", "target_skill": "manage-skill", "status": "candidate", "result_link": "<task_id>"}`.
+   Sheet `inbox!A:F` append, then mirror line in `ops/inbox.jsonl`; on
+   failure write the mirror line and `ops/pending/<task_id>.inbox.json`
+   (`op: append`).
+5. **Log line (exactly one per task_id).**
+   a. Build the row with all 11 keys: `ts` = `date -u +%Y-%m-%dT%H:%M:%SZ`,
+      `assistant` = `assistant.display_name`, `pending_sync` = `false`.
+   b. Mode `online`: upsert by task_id on `log` (`sheet-io.md` § Upsert, one
+      retry). Success: mirror with `pending_sync: false`.
+   c. Mode `mirror-only` or the write failed: set `pending_sync: true`, mirror
+      it, and write `ops/pending/<task_id>.log.json` (`op: upsert`).
+   d. Mirror = `ops/log/<YYYY-MM>.jsonl` (month of `ts`; create if missing).
+      If a line with this task_id exists, replace it; otherwise append.
+   Exact mirror line:
+
+```json
+{"ts":"2026-12-04T17:06:00Z","assistant":"Ada","skill":"acme-it-support-reset-vpn","task_id":"acme-it-support-reset-vpn-20261204-1706-finance-laptop","trigger":"chat","model":"sonnet","effort":"medium","status":"ok","summary":"Reset VPN profile for the finance laptop. {\"tickets\":1}","link":"https://tickets.example.com/IT-42","pending_sync":false}
+```
+
+6. **Commit (top-level run only).** Commit only when `top_level` is `true`
+   and `git.auto_commit` is true. If `top_level` is missing, infer it: `true`
+   when `trigger` is `task` or the prompt that started the turn invoked this
+   skill directly; `false` when the prompt or delegation block contains
+   `do not commit` (a worker) or when running inside the worker agent. When
+   still unsure, do not commit and say so in `Needs you`.
+   `git add ops data <data_paths>` then
+   `git commit -m "<commit_subject or ops: <skill> <task_id>>"`, ending the
+   message with the attribution lines required by the session, if any.
+   Nothing staged: skip silently. Never push here (sync-mirror pushes).
+7. **Report.** Return exactly three lines, in `assistant.language` for the
+   titular (field labels stay in English):
+
+```
+Done: <what was done, one line>
+Recorded: <task_id> -> log (<Sheet|mirror, pending_sync>)<; decision; N inbox candidates; data paths>
+Needs you: <what depends on the titular, or "nothing">
+```
+
+## Failure rules
+
+- One retry per connector call, then mirror-only for the rest of the run.
+- Summary over 300 chars: shorten the prose, keep the JSON tail valid.
+- Never write a second log row for the same task_id; update it.
+- No personal data, credentials or document contents in summary, learnings
+  or proposals: links only.

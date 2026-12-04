@@ -1,0 +1,77 @@
+# Recurring task runner for GitHub Actions (runner: github-actions).
+# Rendered only by /manage-task into .github/workflows/task-NAME.yml.
+# Placeholders (name, schedule, prompt, permission_mode, allowed_tools, each
+# written inside double curly braces) are documented in
+# .claude/skills/manage-task/references/render.md. Replace only those exact
+# tokens; every GitHub expression that starts with a dollar sign stays as is.
+# The schedule must be in UTC (GitHub runs cron in UTC; tasks/NAME.yaml holds
+# local time) and at least 5 minutes apart.
+#
+# Auth: add ANTHROPIC_API_KEY as a repository secret. Alternative: run
+# `claude setup-token` locally, store the token as the secret
+# CLAUDE_CODE_OAUTH_TOKEN and swap the env line in "Run task". The Sheets
+# connector is not available here, so the run is mirror-first: writes land in
+# ops/ and ops/pending/ and the next chat open-run (or /sync-mirror) flushes
+# them to the Sheet.
+
+name: "task: {{name}}"
+
+on:
+  schedule:
+    - cron: "{{schedule}}"
+  workflow_dispatch: {}
+
+concurrency:
+  group: task-{{name}}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Configure git identity
+        run: |
+          git config user.name "assistant-task"
+          git config user.email "assistant-task@users.noreply.github.com"
+
+      - name: Run task
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TASK_PROMPT: '{{prompt}}'
+          TASK_ALLOWED_TOOLS: '{{allowed_tools}}'
+        run: |
+          claude -p "$TASK_PROMPT" \
+            --permission-mode {{permission_mode}} \
+            --permission-prompts none \
+            --allowedTools "$TASK_ALLOWED_TOOLS" \
+            --output-format text
+
+      - name: Commit and push ops/ and data/
+        if: always()
+        run: |
+          git add ops data 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "ops: task {{name}} run ${GITHUB_RUN_ID}"
+          fi
+          if [ -n "$(git log --oneline origin/${GITHUB_REF_NAME}..HEAD 2>/dev/null)" ]; then
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

@@ -1,0 +1,21 @@
+# Example task definition. The .disabled suffix and enabled: false keep it from
+# being picked up; it only documents the shape. Real tasks are created with
+# /manage-task as tasks/<name>.yaml. See .claude/rules/tasks.md.
+name: daily-help-tech
+skill: exec-it-support-solve-help-tech-questions   # must exist in .claude/skills/<skill>/SKILL.md
+args: ""                                          # appended to the prompt: "/<skill> <args>"
+schedule: "0 9 * * 1-5"                           # cron, local time (github-actions renders it in UTC)
+runner: launchd                                   # launchd | github-actions | cloud | manual
+enabled: false
+permission_mode: dontAsk                          # unattended: anything not in allowed_tools is denied
+allowed_tools:
+  - Skill
+  - Read
+  - Glob
+  - Grep
+  - Write
+  - Edit
+  - "Bash(git *)"
+  - "mcp__<sheets-server>__*"                    # sheets.mcp_server from config/assistant.yaml
+cloud_task_id: null                               # runner: cloud only; filled after /schedule returns the id
+notes: "Weekday 09:00 sweep of the help-tech queue; irreversible replies go to the inbox as manual."
