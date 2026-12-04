@@ -84,7 +84,19 @@ mirror formats): `references/sheet-io.md`.
    `git add ops data <data_paths>` then
    `git commit -m "<commit_subject or ops: <skill> <task_id>>"`, ending the
    message with the attribution lines required by the session, if any.
-   Nothing staged: skip silently. Never push here (sync-mirror pushes).
+   Nothing staged: skip silently.
+   **Push (only after a commit here, and only when `git.auto_push` is true).**
+   Ops commits land on `git.ops_branch` directly, so a cloud run does not
+   lose them when its session ends. Procedure, one attempt each:
+   a. `git fetch origin <ops_branch>` (no remote: skip the push, say so).
+   b. If every commit in `git log origin/<ops_branch>..HEAD --format=%s`
+      starts with `ops:` or `chore(setup):`, push `git push origin
+      HEAD:<ops_branch>`. Rejected as non-fast-forward: `git pull --rebase
+      origin <ops_branch>` once, then push again.
+   c. Otherwise the branch carries structural work (a PR in progress): push
+      the current branch only (`git push -u origin HEAD`) and say in
+      `Needs you` that the ops commit will reach `<ops_branch>` with that PR.
+   d. Any failure: leave the commit local and report it in `Needs you`.
 7. **Report.** Return exactly three lines, in `assistant.language` for the
    titular (field labels stay in English):
 

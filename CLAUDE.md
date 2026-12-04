@@ -66,7 +66,12 @@ the close of a system skill the titular invoked directly (`/sync-mirror`,
 `/manage-task`...). Workers and skills called inline by another run pass
 `top_level=false` and never commit.
 Commit subjects: `ops: ...`, `skill(<name>): ...`, `task(<name>): ...`,
-`chore: ...`. Push follows `git.auto_push` in `config/assistant.yaml`.
+`chore: ...`. Two kinds of change, two paths: **operational** commits
+(`ops:`, `chore(setup):`) are pushed by `close-run` straight to
+`git.ops_branch` when `git.auto_push` is true, so cloud and task runs keep
+their history; **structural** changes (skills, tasks, rules, hooks, dashboard
+source) follow `git.structural_changes`, by default a branch and a pull
+request opened by `manage-skill` or `manage-task`.
 
 **Escape hatch.** `ASSISTANT_GUARD=off` disables the hooks. Use it only to
 maintain the boilerplate itself (editing rules, hooks, templates), never for

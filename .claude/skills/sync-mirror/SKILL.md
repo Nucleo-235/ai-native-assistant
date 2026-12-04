@@ -72,8 +72,8 @@ Comparison detail: `references/compare.md`.
    `commit_subject: ops: sync-mirror <YYYY-MM-DD>`, and state that this is a
    top-level run unless main-assistant invoked it (then main-assistant's own
    close commits). close-run writes the log line and commits.
-8. **Push.** If a commit was made and `git.auto_push` is true:
-   `git push` (one attempt; failure goes into `Needs you`).
+8. **Push.** Done by close-run (its push procedure, `HEAD:<ops_branch>`
+   when the branch only carries ops commits). Nothing to do here.
 9. **Report** close-run's three lines, with the divergence list (max 10
    lines, then `+N more`) under `Needs you`.
 

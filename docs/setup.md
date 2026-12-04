@@ -62,6 +62,32 @@ Optional. `git mv .claude/skills/main-assistant .claude/skills/<new>`, set
 in `CLAUDE.md`, `.claude/rules/routing.md`, `README.md` and
 `docs/protocol.md`. The hooks and the worker agent use the config value.
 
+## Cloud sessions and cloud tasks
+
+A Claude Code session in the cloud, or a cloud scheduled task, clones the
+repository: skills, rules and hooks load from it, and there is no trust
+dialog. Three things matter:
+
+1. **Push policy.** The session's commits live on its own branch until
+   pushed. `close-run` pushes `ops:` commits straight to `git.ops_branch`
+   (`main` by default) when `git.auto_push` is true, so a task run keeps its
+   log line even though the session is discarded. Structural changes go
+   through a pull request (`git.structural_changes: pr`). Keep
+   `auto_push: true` for any installation that runs in the cloud.
+2. **Connectors.** Check once whether the Google Sheets connector is
+   available in a cloud run: create a cloud task that runs `/sync-mirror`
+   and read its report. `online` means the Sheet is written directly;
+   `mirror-only` means runs write to `ops/` and `ops/pending/`, and the next
+   chat run on the desktop flushes them. Either way the history is complete.
+3. **Runner.** `launchd` is for this Mac only. Cloud tasks use
+   `runner: cloud` (the definition stays in `tasks/<name>.yaml`, the schedule
+   lives in the app) or `runner: github-actions` (everything in the repo).
+   Each task picks its own runner.
+
+Nobody can answer questions in a cloud task, so approvals become inbox
+rows with `status=manual` and a ready prompt, and `manage-skill` records a
+`candidate` instead of creating a skill.
+
 ## Headless runs
 
 For launchd or CI, `claude -p` must find the skills (never pass `--bare`) and

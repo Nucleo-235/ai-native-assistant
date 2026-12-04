@@ -34,8 +34,13 @@ The rendered prompt is always exactly `/<skill> <args>`. (The guard hook also ac
 |---|---|---|
 | `launchd` | `~/Library/LaunchAgents/<label>.plist` from `tasks/runners/launchd.plist.tmpl` | Runs `claude -p` from the repo directory on this Mac. Never pass `--bare` (it skips skills and CLAUDE.md). |
 | `github-actions` | `.github/workflows/task-<name>.yml` from `tasks/runners/github-actions.yml.tmpl` | Needs `ANTHROPIC_API_KEY` (or OAuth token) as a repository secret. |
-| `cloud` | Printed prompt from `tasks/runners/cloud-task.prompt.tmpl` | Cloud scheduled tasks cannot be stored in the repo; the titular creates it with `/schedule` and pastes the id into `cloud_task_id`. |
+| `cloud` | Printed prompt from `tasks/runners/cloud-task.prompt.tmpl` | Cloud scheduled tasks cannot be stored in the repo; the titular creates it with `/schedule` and pastes the id into `cloud_task_id`. The run clones the repository, so skills, rules and hooks load; its `ops:` commit is pushed to `git.ops_branch` by `close-run`. |
 | `manual` | Nothing | The titular runs `claude -p "/<skill> <args>"` (or types `/<skill> <args>` in a session) by hand. |
+
+A task picks its runner per case: a task that needs this Mac (local files, a
+local browser) uses `launchd`; one that only needs the repository and the
+connectors uses `cloud` or `github-actions`. Mixing runners across tasks is
+expected.
 
 ## Behaviour of a task run
 

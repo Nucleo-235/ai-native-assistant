@@ -32,8 +32,10 @@ drive:
 
 git:
   auto_commit: true              # top-level close-run commits ops/ and data/
-  auto_push: false               # sync-mirror pushes when true
-  skill_changes: direct          # direct | pr  (how manage-skill lands skill edits)
+  auto_push: true                # top-level close-run pushes its ops commit (required for cloud runs)
+  ops_branch: main               # branch that receives ops:/chore(setup) commits directly
+  structural_changes: pr         # pr | direct: how skills, tasks, rules, hooks and dashboard
+                                 # source land (manage-skill, manage-task). pr = branch + pull request
 
 repo:
   url: ""                        # set by setup-assistant (git remote)

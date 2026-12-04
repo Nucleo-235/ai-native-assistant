@@ -31,7 +31,7 @@ an accepted worker proposal) and optional `parent_task_id`.
 `task_id = manage-skill-<YYYYMMDD>-<HHMM>-<slug>`; invoke `/open-run` with
 `skill=manage-skill`, that `task_id`, `trigger=chat` (or `task`/`inbox` as
 given). Read `config/assistant.yaml` (`prefix`, `language`, `storage.default`,
-`git.skill_changes`, `drive.*`) and `config/model-policy.yaml`.
+`git.structural_changes`, `drive.*`) and `config/model-policy.yaml`.
 
 ### 2. Parse and classify
 
@@ -150,10 +150,15 @@ Stage `.claude/skills/<name>/` (and the role skill if touched),
 changed, and new `data/` folders. Subject:
 `skill(<name>): create <one line>` or `skill(<name>): update <one line>`.
 
-- `git.skill_changes: direct`: commit on the current branch.
-- `git.skill_changes: pr`: `git switch -c skill/<name>`, commit, `git push -u
-  origin skill/<name>`, `gh pr create --fill`, switch back to the original
-  branch. The skill is usable only after merge: tell main-assistant to run the
+- `git.structural_changes: direct`: commit on the current branch; push it if
+  `git.auto_push` is true.
+- `git.structural_changes: pr` (default): `git switch -c skill/<name>` from
+  the current branch, commit, `git push -u origin skill/<name>`,
+  `gh pr create --fill` (title = the commit subject; body ends with the
+  attribution line the session requires), then switch back to the original
+  branch. In a cloud session that already works on its own branch, commit
+  there and let that session's PR carry the change instead of opening a
+  second one. The skill is usable only after merge: tell main-assistant to run the
   item in the role skill meanwhile, or report it under `Needs you:`.
 
 ### 13. Close

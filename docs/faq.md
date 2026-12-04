@@ -40,6 +40,13 @@ Not in this template. The same structure (skills, protocol, Sheet, dashboard)
 is meant to be mirrored to a Drive folder for sessions without a repository;
 that is a separate project.
 
+**Does it work in a Claude Code cloud session?**
+Yes. The session clones the repo, so skills, rules and hooks load. Keep
+`git.auto_push: true` so `close-run` pushes `ops:` commits to
+`git.ops_branch`; structural changes go through a PR. Whether the Sheets
+connector is reachable in the cloud must be checked once (`docs/setup.md`,
+"Cloud sessions"); without it runs are mirror-first.
+
 **How do I see what the assistant did this week?**
 Open the dashboard artifact (URL in `config/assistant.yaml`), or read
 `ops/log/<YYYY-MM>.jsonl`, or filter the `log` tab of the Sheet.

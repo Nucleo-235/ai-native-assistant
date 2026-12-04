@@ -59,6 +59,20 @@ Schedules are cron in local time. launchd uses local time directly;
 GitHub Actions runs in UTC, so `/manage-task` converts the expression (and
 daylight-saving changes shift it by an hour until it is re-rendered).
 
+### Choosing a runner
+
+- `launchd`: the task needs this Mac (local files, a local browser, a
+  desktop connector).
+- `cloud`: the task only needs the repository and the account's connectors;
+  nothing to install, schedule kept in the app.
+- `github-actions`: same as cloud but fully in the repo, with an API key
+  secret.
+- `manual`: run by hand when needed.
+
+Different tasks can use different runners. In cloud and Actions runs the
+`ops:` commit is pushed to `git.ops_branch` by `close-run`, so the log
+survives the run.
+
 ## Running a task by hand
 
 From the repository directory, either type `/<skill> <args>` in a chat

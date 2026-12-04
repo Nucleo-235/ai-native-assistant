@@ -95,7 +95,11 @@ titular can, with `/schedule`).
 7. **Commit** the task files only: `git add tasks/<name>.yaml` (plus
    `.github/workflows/task-<name>.yml`) and
    `git commit -m "task(<name>): create|update <runner> <schedule> -> /<skill>"`.
-   Push follows `git.auto_push`.
+   Task definitions are structural: with `git.structural_changes: pr`
+   (default) do it on a branch `task/<name>`, push it and `gh pr create
+   --fill`, then switch back; with `direct`, commit on the current branch and
+   push if `git.auto_push`. In a cloud session that already has its own
+   branch and PR, commit there.
 8. `/close-run` with the log line (see "What to log").
 
 ## Procedure: list
