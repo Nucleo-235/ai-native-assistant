@@ -58,8 +58,8 @@ the caller's model.
 3. `## Context`: which `ops/contexts/<role>.md` to read, which links matter.
 4. `## Procedure`: the main case; variants in `references/`.
 5. `## Data rules`: what is stored where (from `data-schema.yaml`), what stays
-   link-only. Personal data, credentials and third-party documents are
-   link-only, always.
+   link-only. Credentials and third-party documents are link-only, always;
+   personal data follows `data.sensitive_policy` (`.claude/rules/data.md`).
 6. `## What to log`: extra fields for the `summary` JSON, if any.
 7. Role skills add `## Function skills` (index) and `## Reused skills`.
 

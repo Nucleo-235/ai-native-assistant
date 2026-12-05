@@ -2,7 +2,8 @@
 name: setup-assistant
 description: >-
   First-run setup of this assistant repository: asks the display name, skill
-  prefix, titular, reply language and storage default; fills
+  prefix, titular, reply language, storage default and sensitive-data
+  policy; collects the titular's working context into ops/contexts; fills
   config/assistant.yaml; creates the central Google Sheet from the template
   (or adopts an existing one); publishes the dashboard artifact; writes the
   system tab and ops/system.yaml; writes the first log line; commits. Use when
@@ -33,6 +34,7 @@ is still `<fill>` or what the titular asked to change:
 | `assistant.titular` | Who does it serve (name, function, company)? | non-empty |
 | `assistant.language` | Reply language (`en`, `pt-BR`, ...)? | BCP-47-like |
 | `storage.default` | Default place for skill data: repo / sheet / drive / none? | one of those |
+| `data.sensitive_policy` | May personal data and confidential working context live in this repository? `link-only` (no, default) / `private-repo` (yes, only I can read it) | ask on first setup; `private-repo` only if `gh repo view --json visibility` says `PRIVATE` and the titular confirms who can read it |
 | `sheets.spreadsheet_id` | Create a new central Sheet, or paste an existing id? | see step 2 |
 | `sheets.connector_name` | How is the Google Sheets connector named in Settings > Connectors? | default `Google Sheets` |
 | `dashboard.title` | What should the dashboard be called? It is named for who reads it (the titular or their area), not for the assistant | default `<titular's function> Dashboard` (e.g. `CTO Dashboard`); `""` falls back to `<display_name> — Dashboard` |
@@ -82,9 +84,12 @@ how to publish later (the README has the steps).
    `assistant_name`, `prefix`, `titular`, `language`, `repo_url`,
    `dashboard_url`, `kit_version`, `storage_default`,
    `model_policy_version` (`1`), `phase` (`1`).
-3. Create `ops/contexts/core.md` if missing (from
-   `templates/skills/context.md`), with `updated: <today>` and a `## Facts`
-   section holding the titular line.
+3. Context: follow `references/context-intake.md`. It asks for the
+   titular's working context (paste, file, link or a short interview) and
+   writes `ops/contexts/core.md` (from `templates/skills/context.md`, with
+   `updated: <today>` and the titular line in `## Facts`) plus
+   `ops/contexts/reference/*.md` when the material is long, applying
+   `data.sensitive_policy`.
 
 ## 5. First run and commit
 
@@ -110,6 +115,10 @@ End with the three lines `Done:` / `Recorded:` / `Needs you:` in the chosen
 language, listing anything skipped (connector absent, dashboard not published).
 
 ## Re-running
+
+`/setup-assistant context` re-runs only step 4.3 (and the policy question
+if the titular asks to change it); it rewrites `core.md` and the reference
+files, keeps `## Learnings`, and commits `chore(setup): context`.
 
 Changing `prefix` after skills exist is a rename of every
 `.claude/skills/<old>-*` folder and its frontmatter: refuse unless the titular

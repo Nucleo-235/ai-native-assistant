@@ -26,9 +26,13 @@ run (or `/sync-mirror`) flushes it. To write directly, declare the same MCP
 server in `.mcp.json`.
 
 **Where does sensitive material go?**
-Nowhere in this repository or the Sheet. Security forms, contracts,
-credentials and personal data stay on Drive or in the source system; skills
-store the link. `data-schema.yaml` marks such fields `sensitive: true`.
+Credentials and third-party documents (security forms, contracts) never
+enter this repository or the Sheet: they stay on Drive or in the source
+system and skills store the link (`sensitive: true` in `data-schema.yaml`).
+Personal data follows `data.sensitive_policy`: `link-only` (default) treats it
+the same way; `private-repo`, for a repository only the titular can read,
+lets working context such as names and team structure live in
+`ops/contexts/`. The Sheet never holds it.
 
 **Can a skill store data outside the repo?**
 Yes. At intake, `manage-skill` asks per entity: repo (`data/...`), its own

@@ -24,6 +24,10 @@ dashboard:
   artifact_url: ""              # set by setup-assistant after publishing dashboard/index.html
   data_source: sheet             # sheet (via connector capability) | db (artifact DB fed by sync-mirror)
 
+data:
+  sensitive_policy: link-only              # link-only | private-repo: where personal data may live
+                                 # (see .claude/rules/data.md § Sensitive data)
+
 storage:
   default: repo                  # default answer offered by manage-skill: repo | sheet | drive | none
 
