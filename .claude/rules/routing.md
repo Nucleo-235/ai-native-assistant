@@ -14,6 +14,16 @@ Exceptions:
   (`claude -p "/<skill> <args>"`) and how the titular can call a
   specific skill directly.
 - A reply with no tool use (a plain answer, a clarifying question). Not logged.
+- The prompt starts with `!direct`. The titular asked not to route this turn:
+  tools run without `main-assistant`, no run protocol, no log line. Edits under
+  `.claude/skills/` and `tasks/` and `git commit`/`git push` stay guarded, so
+  structural changes and commits still go through their skills.
+- The prompt starts with `!maintenance`. The guard is off for this turn only
+  (the per-turn form of `ASSISTANT_GUARD=off`), for boilerplate maintenance:
+  rules, hooks, templates, system skills. Never for operational work.
+
+The prefix must be the first word of the prompt (case-insensitive); anywhere
+else it is plain text. The next prompt returns to the default.
 
 ## Delegation contract
 
@@ -67,9 +77,10 @@ System skills run inline via `Skill(...)` because they need
 | Hook | Event | Effect |
 |---|---|---|
 | `session-start.sh` | SessionStart | Clears guard state on startup/clear; injects config summary and the R1/R2 reminder |
-| `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list; records `/<skill>` prompts that match an existing skill folder |
+| `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list; records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
 | `mark-skill.sh` | PostToolUse(Skill) | Records the invoked skill |
-| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn; denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran |
+| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct`); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; everything skipped under `!maintenance` |
 
 State file: `${TMPDIR:-/tmp}/ai-native-assistant/<session_id>.state`.
-`ASSISTANT_GUARD=off` bypasses the guard (boilerplate maintenance only).
+`ASSISTANT_GUARD=off` bypasses the guard for the session and `!maintenance`
+for one turn (boilerplate maintenance only).

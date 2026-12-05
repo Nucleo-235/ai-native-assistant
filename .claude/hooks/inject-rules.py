@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """UserPromptSubmit: new turn -> reset the per-turn skill list; open the gate for
-prompts that invoke an existing skill directly; remind the model of R1."""
+prompts that invoke an existing skill directly or start with an opt-out prefix
+(!direct, !maintenance); otherwise remind the model of R1."""
 import os
 import sys
 
@@ -13,8 +14,19 @@ _lib.write_skills(data, [])
 
 cfg = _lib.config_summary()
 entry = cfg.get("skill", "main-assistant")
+opt = _lib.OPT_OUT_PROMPT.match(prompt)
 m = _lib.SKILL_PROMPT.match(prompt)
-if m and _lib.skill_exists(m.group(1)):
+if opt and opt.group(1).lower() == "maintenance":
+    _lib.add_skill(data, _lib.MAINTENANCE)
+    ctx = ("[ai-native-assistant] !maintenance: the guard is off for this turn only (boilerplate "
+           "maintenance: rules, hooks, templates, system skills). Do not route through "
+           f"{entry}, do not log, and do no operational work. Commit only if the titular asked.")
+elif opt:
+    _lib.add_skill(data, _lib.DIRECT)
+    ctx = ("[ai-native-assistant] !direct: the titular asked not to route this turn through "
+           f"{entry}. Answer directly; no run protocol, no log line. Edits under .claude/skills/ "
+           "and tasks/ and git commit/push stay guarded (invoke the owning skill if needed).")
+elif m and _lib.skill_exists(m.group(1)):
     _lib.add_skill(data, m.group(1))
     ctx = f"[ai-native-assistant] Direct skill invocation (/{m.group(1)}): run its protocol (open-run, close-run); main-assistant is skipped for this turn."
 else:

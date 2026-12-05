@@ -83,6 +83,8 @@ tasks edited only by `manage-task`, commits only by the top-level run.
 
 ## Maintaining the boilerplate itself
 
-Set `ASSISTANT_GUARD=off` in the environment to edit rules, hooks, templates
-or the dashboard source without going through a skill. Never use it for
-operational work.
+Start a prompt with `!maintenance` to edit rules, hooks, templates or the
+dashboard source in that turn without going through a skill, or set
+`ASSISTANT_GUARD=off` in the environment for the whole session. Never use
+either for operational work. `!direct` skips routing for one turn but keeps
+skills, tasks and commits guarded.

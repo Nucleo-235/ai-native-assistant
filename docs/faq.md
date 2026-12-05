@@ -16,8 +16,10 @@ in the frontmatter keep them explicit.
 
 **The guard denied a tool I needed.**
 It means no skill has been invoked in this turn. Invoke `/main-assistant` (or
-the specific skill). If you are editing the boilerplate itself, run Claude
-Code with `ASSISTANT_GUARD=off`.
+the specific skill), or start the prompt with `!direct` to skip routing for
+that turn. If you are editing the boilerplate itself, start the prompt with
+`!maintenance` (one turn), or run Claude Code with `ASSISTANT_GUARD=off`
+(whole session).
 
 **Does a headless task write to the Sheet?**
 Only if the Sheets connector is available to that `claude -p` run. Usually it
