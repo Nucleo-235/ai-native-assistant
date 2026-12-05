@@ -20,6 +20,7 @@ sheets:
                                  # the dashboard artifact calls it by this name
 
 dashboard:
+  title: "<fill>"                # who the dashboard is for, not the assistant (e.g. "CTO Dashboard"); "" -> "<display_name> — Dashboard"
   artifact_url: ""              # set by setup-assistant after publishing dashboard/index.html
   data_source: sheet             # sheet (via connector capability) | db (artifact DB fed by sync-mirror)
 

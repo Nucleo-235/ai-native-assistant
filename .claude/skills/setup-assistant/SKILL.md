@@ -35,6 +35,7 @@ is still `<fill>` or what the titular asked to change:
 | `storage.default` | Default place for skill data: repo / sheet / drive / none? | one of those |
 | `sheets.spreadsheet_id` | Create a new central Sheet, or paste an existing id? | see step 2 |
 | `sheets.connector_name` | How is the Google Sheets connector named in Settings > Connectors? | default `Google Sheets` |
+| `dashboard.title` | What should the dashboard be called? It is named for who reads it (the titular or their area), not for the assistant | default `<titular's function> Dashboard` (e.g. `CTO Dashboard`); `""` falls back to `<display_name> — Dashboard` |
 
 Also detect `sheets.mcp_server`: find a tool whose name ends in
 `__append_values` and starts with `mcp__`; the prefix before `__append_values`
@@ -64,10 +65,12 @@ Store the id in `config/assistant.yaml`.
 ## 3. Dashboard
 
 Follow `dashboard/README.md`: substitute `{{display_name}}`, `{{prefix}}`,
-`{{spreadsheet_id}}`, `{{data_source}}`, `{{sheets_connector_name}}` in a copy
+`{{spreadsheet_id}}`, `{{data_source}}`, `{{sheets_connector_name}}`,
+`{{dashboard_title}}` (from `dashboard.title`; empty when unset) in a copy
 of `dashboard/index.html`,
 publish it with the artifacts connector (`publish_version`, title
-`<display_name> — Dashboard`, icon `chart`), and store the URL in
+`dashboard.title`, or `<display_name> — Dashboard` when it is empty, icon
+`chart`), and store the URL in
 `dashboard.artifact_url`. If the artifacts connector is absent, skip and say
 how to publish later (the README has the steps).
 

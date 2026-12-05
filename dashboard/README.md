@@ -22,7 +22,8 @@ Substituted by `setup-assistant` in a copy of `index.html` before publishing
 
 | Placeholder | From `config/assistant.yaml` |
 |---|---|
-| `{{display_name}}` | `assistant.display_name` (appears in `<title>` and `CONFIG`) |
+| `{{display_name}}` | `assistant.display_name` (`CONFIG.assistantName`) |
+| `{{dashboard_title}}` | `dashboard.title`; when empty use `<display_name> — Dashboard`. It is the `<title>`, the page heading and the artifact title |
 | `{{prefix}}` | `assistant.prefix` |
 | `{{spreadsheet_id}}` | `sheets.spreadsheet_id` |
 | `{{data_source}}` | `dashboard.data_source` (`sheet` or `db`) |
@@ -44,7 +45,7 @@ the JSON form of `panels.yaml` into `<script id="panels">`.
    panels block.
 2. Publish it as a new artifact: `publish_files` (preferred, from the
    substituted file) or `publish_version` with `content`, `title:
-   "<display_name> — Dashboard"`, `icon: "chart"`, no slug. Keep the returned
+   <dashboard.title, or "<display_name> — Dashboard" when empty>`, `icon: "chart"`, no slug. Keep the returned
    `slug`, `version` and `url`.
 3. Declare the capabilities (new page: publish first, then declare). Call
    `read_declaration` for the slug, then `declare_capabilities` with
