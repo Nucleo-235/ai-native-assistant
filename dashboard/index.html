@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{display_name}} — Dashboard</title>
+<title>{{dashboard_title}}</title>
 <style>
 /* VOICE: operational instrument panel; calm, factual, newest first.
    IDEA: a control-room run sheet: one row of gauges, then the ledger.
@@ -130,6 +130,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 // setup-assistant substitutes the {{...}} placeholders before publishing.
 const CONFIG = {
   assistantName: "{{display_name}}",
+  dashboardTitle: "{{dashboard_title}}", // config dashboard.title; empty or placeholder -> "<assistantName> — Dashboard"
   prefix: "{{prefix}}",
   spreadsheetId: "{{spreadsheet_id}}",
   dataSource: "{{data_source}}",      // "sheet" | "db"
@@ -526,8 +527,9 @@ async function refresh(fresh) {
 
 async function start() {
   const name = placeholder(CONFIG.assistantName) ? "Assistant" : CONFIG.assistantName;
-  document.title = name + " — Dashboard";
-  $("title").textContent = name;
+  const title = CONFIG.dashboardTitle && !placeholder(CONFIG.dashboardTitle) ? CONFIG.dashboardTitle : name + " — Dashboard";
+  document.title = title;
+  $("title").textContent = title;
   $("source").textContent = "Source: " + adapter.name;
   for (const [id, key] of [["f-skill", "skill"], ["f-trigger", "trigger"], ["f-status", "status"]])
     $(id).addEventListener("change", e => { filters[key] = e.target.value; renderLog(); });
