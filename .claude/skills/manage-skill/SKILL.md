@@ -19,7 +19,8 @@ metadata:
 
 Runs inline (it asks the titular questions). It is the only writer of
 `.claude/skills/`. It never edits system skills (`kind: system`), rules,
-hooks or templates: those are boilerplate maintenance (`ASSISTANT_GUARD=off`).
+hooks or templates: those are boilerplate maintenance (`!maintenance` or
+`ASSISTANT_GUARD=off`).
 
 Inputs: `request` (item text from main-assistant, the titular's message, or
 an accepted worker proposal) and optional `parent_task_id`.

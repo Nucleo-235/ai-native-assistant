@@ -15,8 +15,10 @@ skill prefix, the titular, the response language and the Sheet id.
 Detail for each rule lives in `.claude/rules/*.md` (loaded automatically).
 
 **R1. Entry.** Every request from the titular starts with `Skill(main-assistant)`.
-The only exception is a prompt that itself invokes a skill (`/<skill> ...`),
-which is how recurring tasks run. A reply that needs no tool (a plain question,
+This holds in every session in this repository without the titular asking.
+Exceptions: a prompt that itself invokes a skill (`/<skill> ...`), which is
+how recurring tasks run, and a prompt that starts with `!direct` (no routing,
+no log for that turn) or `!maintenance` (see Escape hatch). A reply that needs no tool (a plain question,
 a clarification) may be answered directly and is not logged. Any tool use is a
 run and is logged.
 
@@ -76,16 +78,19 @@ their history; **structural** changes (skills, tasks, rules, hooks, dashboard
 source) follow `git.structural_changes`, by default a branch and a pull
 request opened by `manage-skill` or `manage-task`.
 
-**Escape hatch.** `ASSISTANT_GUARD=off` disables the hooks. Use it only to
-maintain the boilerplate itself (editing rules, hooks, templates), never for
-operational work.
+**Escape hatch.** A prompt that starts with `!maintenance` turns the guard
+off for that turn only; `ASSISTANT_GUARD=off` in the environment turns it off
+for the whole session (it must be set before Claude Code starts). Use either
+only to maintain the boilerplate itself (editing rules, hooks, templates,
+system skills), never for operational work.
 
 ## Enforcement
 
 `.claude/settings.json` wires four hooks: the guard denies every tool except
 `Skill` until a skill has been invoked in the current turn, and denies edits
 under `.claude/skills/` and `tasks/` unless `manage-skill` or `manage-task` is
-running. See `.claude/rules/routing.md`.
+running. A prompt starting with `!direct` opens the first check for that turn;
+`!maintenance` opens all of them. See `.claude/rules/routing.md`.
 
 ## Language
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse: deny any tool until a skill has been invoked this turn (R1/R2);
-deny edits to skills/tasks unless manage-skill/manage-task is running (R6/R7)."""
+deny edits to skills/tasks unless manage-skill/manage-task is running (R6/R7).
+A turn opened with !direct skips the first check; !maintenance skips all of them."""
 import os
 import sys
 
@@ -25,11 +26,14 @@ if _lib.guard_off() or tool in ALWAYS_ALLOWED or tool.startswith("mcp__ccd_") or
     sys.exit(0)
 
 skills = _lib.read_skills(data)
+if _lib.MAINTENANCE in skills:
+    sys.exit(0)
 cfg = _lib.config_summary()
 entry = cfg.get("skill", "main-assistant")
 if not skills:
     deny(f"[ai-native-assistant] R1/R2: no skill is running this turn. Invoke Skill({entry}) "
-         f"(or the specific skill) first. Set ASSISTANT_GUARD=off only for boilerplate maintenance.")
+         f"(or the specific skill) first, or ask the titular to start the prompt with !direct "
+         f"(no routing) or !maintenance (boilerplate maintenance).")
 
 if tool in EDIT_TOOLS:
     target = str((data.get("tool_input") or {}).get("file_path") or (data.get("tool_input") or {}).get("path") or "")

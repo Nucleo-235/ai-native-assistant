@@ -7,6 +7,10 @@ import tempfile
 
 STATE_DIR = os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "ai-native-assistant")
 SKILL_PROMPT = re.compile(r"^\s*(?:execute\s+)?/([a-z0-9][a-z0-9-]*)", re.IGNORECASE)
+# Per-turn opt-outs typed by the titular at the very start of the prompt.
+OPT_OUT_PROMPT = re.compile(r"^\s*!(direct|maintenance)(?=\s|$)", re.IGNORECASE)
+DIRECT = "#direct"            # guard open for the turn; skills/tasks paths and git stay guarded
+MAINTENANCE = "#maintenance"  # guard fully off for the turn (one-turn ASSISTANT_GUARD=off)
 
 
 def read_input():
