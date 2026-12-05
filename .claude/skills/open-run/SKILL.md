@@ -43,11 +43,14 @@ Read them from the invoking prompt or the worker delegation block
    stop and print:
    `open-run: config/assistant.yaml is not set up (<keys still <fill>>). Run /setup-assistant first.`
    Keep `assistant.display_name`, `assistant.prefix`, `assistant.language`,
-   `sheets.spreadsheet_id`, `sheets.mcp_server`, `git.*` for the run.
+   `sheets.spreadsheet_id`, `sheets.mcp_server`, `git.*`,
+   `data.sensitive_policy` (absent: `link-only`) for the run.
 3. **System.** Read `ops/system.yaml` (missing: note `system: missing` and go on).
 4. **Contexts.** Read `ops/contexts/core.md`. If `role` is set, read
    `ops/contexts/<role>.md` (missing: note `missing`; close-run creates it when
    it has learnings). From each file take the `updated:` header value.
+   List `ops/contexts/reference/*.md` without reading them: read one only
+   when the request needs it (`core.md` § References says what each holds).
 5. **Data schema.** If `.claude/skills/<skill>/data-schema.yaml` exists, read it
    and keep the entities, fields and storage: the skill writes exactly that shape.
    Fields with `sensitive: true` are link-only.

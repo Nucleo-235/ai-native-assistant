@@ -68,13 +68,29 @@ that is rewritten is `ops/contexts/<role>.md`, which is why items of one role
 run sequentially. The exact file shape is in
 `.claude/skills/close-run/references/sheet-io.md`.
 
-## Sensitive data
+## Sensitive data (`data.sensitive_policy`)
 
-Personal data of employees or clients, credentials, tokens, and third-party
-documents (security forms, contracts) never enter the Sheet, `ops/`, `data/`
-or a skill. Store them where they already live (Drive, the source system) and
-keep only the link. `data-schema.yaml` marks such fields `sensitive: true`,
-which means link-only.
+Always, whatever the policy:
+
+- Credentials, tokens and API keys never enter the Sheet, `ops/`, `data/`, a
+  skill or a commit.
+- Third-party documents (security forms, contracts) are link-only: store them
+  where they already live (Drive, the source system) and keep the link.
+- The central Sheet, log `summary`, learnings and inbox rows carry no personal
+  data or confidential content; refer to it by repo path or link. The Sheet
+  lives in a shared Drive and feeds the dashboard.
+- `data-schema.yaml` fields marked `sensitive: true` are link-only.
+
+`link-only` (default): personal data of employees or clients is also
+link-only everywhere, including `ops/` and `data/`.
+
+`private-repo`: the repository is private to the titular (setup checks the
+visibility and asks who can read it). Personal and confidential working
+context (names, roles, team structure, unannounced strategy) may live in
+`ops/contexts/` and in repo-stored `data/`. HR-sensitive records (performance
+reviews, compensation, 1:1 content, terminations) stay out unless the titular
+asks for a specific item. If the repository stops being private, switch back
+to `link-only` and move that material out.
 
 ## Per-skill data
 

@@ -5,7 +5,8 @@ updated: {{date}} by manage-skill ({{prefix}}-{{role}})
 <!-- Living context of this role for {{display_name}}. Created by manage-skill
      when the role is new; afterwards only the run protocol changes it
      (close-run appends to Learnings and updates the `updated:` line).
-     Never put personal data, credentials or document contents here: links only.
+     Never put credentials or document contents here: links only. Personal
+     data follows data.sensitive_policy (.claude/rules/data.md).
      Remove these comments when filling the file. -->
 
 ## Facts

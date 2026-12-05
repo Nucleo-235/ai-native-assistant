@@ -42,8 +42,11 @@ become inbox items with `status=manual` and a ready-to-paste prompt.
 
 **R5. Data.** Sheet first, `ops/` mirror second. A Sheet write that fails goes
 to `ops/pending/` with `pending_sync=true` and is flushed by the next
-`open-run` or `sync-mirror`. Personal data, credentials and third-party
-documents never enter the Sheet, `ops/` or `data/`; only links do.
+`open-run` or `sync-mirror`. Credentials and third-party documents never
+enter the Sheet, `ops/` or `data/`; only links do. Personal data follows
+`data.sensitive_policy`: `link-only` (default) keeps it out everywhere;
+`private-repo` allows it in `ops/contexts/` and repo-stored `data/` when the
+repository is private to the titular. The Sheet never holds it.
 
 **R6. Skills.** Only `manage-skill` creates or edits files under
 `.claude/skills/`. Names are `<prefix>-<role>` (role skill) or

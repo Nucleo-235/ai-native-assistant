@@ -10,9 +10,11 @@ granularity. Ask: "what will the titular want to list, count, or reuse?"
    their own entity.
 2. A key field (`key: true`) per entity; child entities carry the parent key.
 3. Dates as `date` or `datetime` (ISO 8601 UTC). Status as `enum` with values.
-4. Anything that is personal data, a credential, or a third-party document is
-   `type: url, sensitive: true`: a link to where it already lives. Never a
-   copy, never a field with the content.
+4. A credential or a third-party document is `type: url, sensitive: true`:
+   a link to where it already lives. Never a copy, never a field with the
+   content. Personal data too under `data.sensitive_policy: link-only`; under
+   `private-repo` it may be a plain field when the entity's storage is `repo`,
+   never `sheet`.
 5. Retention: `keep` (default), `days:<n>`, or `until:<event>`.
 6. No entity at all is fine: many skills only need the central log line.
 
