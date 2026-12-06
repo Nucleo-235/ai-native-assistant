@@ -153,14 +153,19 @@ changed, and new `data/` folders. Subject:
 
 - `git.structural_changes: direct`: commit on the current branch; push it if
   `git.auto_push` is true.
-- `git.structural_changes: pr` (default): `git switch -c skill/<name>` from
-  the current branch, commit, `git push -u origin skill/<name>`,
-  `gh pr create --fill` (title = the commit subject; body ends with the
-  attribution line the session requires), then switch back to the original
-  branch. In a cloud session that already works on its own branch, commit
-  there and let that session's PR carry the change instead of opening a
-  second one. The skill is usable only after merge: tell main-assistant to run the
-  item in the role skill meanwhile, or report it under `Needs you:`.
+- `git.structural_changes: pr` (default): the skill change ships first, in
+  its own skill-only PR, before any ops/run commit that uses it. Always
+  branch from the latest main, never from the current branch, also in a
+  cloud session that works on its own branch: `git fetch origin main`,
+  `git worktree add -b skill/<name> <tmp> origin/main` (or
+  `git switch -c skill/<name> origin/main` with a clean tree), write or copy
+  only the skill files listed above, commit, `git push -u origin
+  skill/<name>`, open the PR (title = the commit subject; body ends with the
+  attribution line the session requires), then return to the original
+  branch. Never mix skill changes with `ops:` commits in one branch or PR.
+  The current session may still use the new skill from the working tree;
+  report the PR link under `Needs you:` (merge makes it official for task
+  runs and other sessions).
 
 ### 13. Close
 
