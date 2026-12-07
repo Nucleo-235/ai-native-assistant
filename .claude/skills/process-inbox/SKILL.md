@@ -40,8 +40,11 @@ never does an item's work itself.
         (or the orchestrator `task_id` when there is no link);
       - needs an approval or answer and `attended`: main-assistant already
         asked the titular; treat as above;
-      - needs an approval or answer and not `attended`: `status=manual`,
-        `result_link` = the ready prompt below;
+      - needs an approval or answer and not `attended` (a `NEEDS_INPUT`, or
+        `pending_approvals` returned by main-assistant): `status=manual`,
+        `result_link` = the ready prompt below (for a pending approval, its
+        `prompt` with the `prepared_at` link); the rest of the row's work is
+        already done;
       - error: leave `status=open`, note the row in the summary.
    4. Write the new status the same way as 3.1.
 4. Ready prompt for `manual` rows (one line, pasteable in chat):

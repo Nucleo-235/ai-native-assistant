@@ -51,7 +51,7 @@ run of its own (not from close-run), open with `/open-run` (skill
    Then append the mirror line to `ops/decisions.md`:
    `- 2026-12-04 · acme-it-support · active · Laptops are reimaged, never repaired, after a malware alert. · ops/decisions/2026-12-04-reimage-on-malware.md`
    (remove the `No decisions yet.` line first if present).
-   Failure or `mirror-only`: write the same mirror line and
+   Failure, denied tool call or `mirror-only` (never ask about it): write the same mirror line and
    `ops/pending/<task_id>.decisions.json` (`op: append`; counter suffix if the
    file exists).
 5. **Revoke (if `revoke` is set).** Find the target line in

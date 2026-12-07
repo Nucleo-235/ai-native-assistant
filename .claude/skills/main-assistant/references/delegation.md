@@ -43,7 +43,7 @@ inline.
   "model": "sonnet",
   "effort": "medium",
   "description": "answer-questionnaire acme-form",
-  "prompt": "Load and follow the skill /exec-compliance-answer-questionnaire.\ntask_id: exec-compliance-answer-questionnaire-20261204-1706-acme-form\ntrigger: chat\nrequest: Fill the Acme security form\ncontext: ops/contexts/compliance.md; form link: <link>\nconstraints: do not commit; do not take irreversible or external actions without\nan explicit OK recorded in the request; return one of the result blocks below."
+  "prompt": "Load and follow the skill /exec-compliance-answer-questionnaire.\ntask_id: exec-compliance-answer-questionnaire-20261204-1706-acme-form\ntrigger: chat\nrequest: Fill the Acme security form\ncontext: ops/contexts/compliance.md; form link: <link>\nconstraints: top_level=false (checkpoint commits only, .claude/rules/autonomy.md);\nno approval-level action without an Approved-by-titular line in the request:\nprepare it and return it in pending_approvals; return one of the result blocks below."
 }
 ```
 
@@ -73,17 +73,26 @@ Irreversible or external: sending messages or email, publishing, deleting,
 paying, creating accounts, granting or revoking access, signing, submitting
 forms to third parties, pushing to shared systems.
 
-1. Before delegating, if the item clearly implies one, ask with
-   `AskUserQuestion` (in `language`), stating the action, the target and
-   whether it can be undone. Options: `Approve` / `Do everything except <action>` / `Cancel item`.
+Levels and batching: `.claude/rules/autonomy.md`.
+
+1. The request names the action explicitly ("manda o e-mail para a Acme"):
+   ask it in the single up-front round (step 2b), stating the action, the
+   target and whether it can be undone. Options: `Approve` /
+   `Prepare only` / `Cancel item`.
 2. Approve: append to `request`
    `Approved by titular (<ISO ts>): <action> to <target>.`
-3. Except: append `Not approved: <action>. Prepare it and stop before it.`
-4. If the need only appears mid-run, the worker returns `NEEDS_INPUT`; handle
-   the same way.
+3. Prepare only, or not named in the request: delegate without an approval
+   line. The worker prepares the action, finishes everything else, and
+   returns it in `pending_approvals`.
+4. At the end (step 4b), ask all pending approvals in one call; re-delegate
+   each approved one with the same `task_id`, its `prompt` as `request`, and
+   the approval line.
 5. main-assistant never takes the action itself, even after approval.
 
 ## NEEDS_INPUT loop
+
+Rare by design: only when the answer changes the whole plan. Ask it after
+the other in-flight items return, batched with any other open question.
 
 ```
 worker -> NEEDS_INPUT: <question>
@@ -113,7 +122,9 @@ worker -> RE-DELEGATE: <skill> \n <why>
 
 ## Result consolidation
 
-From each `RESULT` keep `done`, `recorded`, `needs_titular`, `proposals`.
+From each `RESULT` keep `done`, `plan`, `recorded`, `assumptions`,
+`pending_approvals`, `needs_titular`, `proposals`. Assumptions worth the
+titular's eye go in `Done:` as a short "(assumed: ...)" clause.
 `Done:` concatenates `done` clauses (shortened); `Recorded:` lists task_ids
 and links from `recorded`; `Needs you:` merges `needs_titular` and
 `proposals` (prefixed "proposal:") or says "nothing".

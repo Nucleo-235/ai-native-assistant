@@ -44,7 +44,9 @@ Run protocol: start with /open-run (role: {{role}}), end with /close-run.
         RE-DELEGATE: <function skill> (when running as a worker).
      2. Otherwise do the request here, step by step.
      3. Irreversible or external action without an approval line in the
-        request: return NEEDS_INPUT (chat) or park it in inbox as manual (task).
+        request: prepare it, finish the rest, and list it in pending_approvals
+        (chat), or park it in inbox as manual (task). See
+        .claude/rules/autonomy.md.
      4. If the same kind of request keeps coming, add a proposal at
         /close-run: "create function skill <name>".
      Variants go to references/<variant>.md, one file each. -->

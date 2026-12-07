@@ -1,0 +1,51 @@
+{
+  "_doc": "Hard limits enforced by .claude/hooks/route-guard.py (see .claude/rules/autonomy.md § Enforced by the guard). Edit only under !maintenance.",
+  "approval_tools": [
+    "mcp__Gmail__send_message",
+    "mcp__Gmail__reply",
+    "mcp__Gmail__forward",
+    "mcp__Gmail__trash_*",
+    "mcp__Gmail__delete_*",
+    "mcp__Gmail__mark_*_spam",
+    "mcp__Slack__slack_send_message",
+    "mcp__Slack__slack_schedule_message",
+    "mcp__Slack__slack_create_conversation",
+    "mcp__Slack__slack_add_reaction",
+    "mcp__Google_Drive__share_file",
+    "mcp__Google_Drive__trash_file",
+    "mcp__Google_Calendar__create_event",
+    "mcp__Google_Calendar__update_event",
+    "mcp__Google_Calendar__delete_event",
+    "mcp__Google_Calendar__respond_to_event",
+    "mcp__claude-artifacts__delete_artifact",
+    "mcp__claude-artifacts__delete_asset",
+    "mcp__*__send_*",
+    "mcp__*__share_*",
+    "mcp__*__delete_*",
+    "mcp__*__trash_*"
+  ],
+  "approval_ttl_minutes": 30,
+  "sheet_write_tools": [
+    "mcp__Google_Sheets__append_values",
+    "mcp__Google_Sheets__update_values",
+    "mcp__Google_Sheets__batch_clear_values",
+    "mcp__Google_Sheets__update_spreadsheet",
+    "mcp__Google_Sheets__update_formulas",
+    "mcp__Google_Sheets__insert_dimension",
+    "mcp__Google_Sheets__copy_sheet_to_another_spreadsheet"
+  ],
+  "sheets_allowed": [],
+  "protected_paths": [
+    ".claude/hooks/",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/rules/",
+    ".claude/agents/",
+    "CLAUDE.md",
+    "config/",
+    "templates/"
+  ],
+  "protected_path_owners": {
+    "config/assistant.yaml": ["setup-assistant", "manage-skill"]
+  }
+}
