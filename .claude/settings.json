@@ -79,7 +79,8 @@
       "Bash(ls *)",
       "Bash(date *)",
       "Bash(mkdir -p ops/*)",
-      "Bash(mkdir -p data/*)"
+      "Bash(mkdir -p data/*)",
+      "Bash(python3 .claude/skills/close-run/scripts/push_ops.py *)"
     ],
     "defaultMode": "acceptEdits"
   }
