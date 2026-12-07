@@ -97,17 +97,26 @@ mirror formats): `references/sheet-io.md`.
    message with the attribution lines required by the session, if any.
    Nothing staged: skip silently.
    **Push (only after a commit here, and only when `git.auto_push` is true).**
-   Ops commits land on `git.ops_branch` directly, so a cloud run does not
-   lose them when its session ends. Procedure, one attempt each:
-   a. `git fetch origin <ops_branch>` (no remote: skip the push, say so).
-   b. If every commit in `git log origin/<ops_branch>..HEAD --format=%s`
-      starts with `ops:` or `chore(setup):`, push `git push origin
-      HEAD:<ops_branch>`. Rejected as non-fast-forward: `git pull --rebase
-      origin <ops_branch>` once, then push again.
-   c. Otherwise the branch carries structural work (a PR in progress): push
-      the current branch only (`git push -u origin HEAD`) and say in
-      `Needs you` that the ops commit will reach `<ops_branch>` with that PR.
-   d. Any failure: leave the commit local and report it in `Needs you`.
+   Ops commits always land on `git.ops_branch`, whatever branch the run is on,
+   so no session's ops history is stranded on a branch. Run once:
+   `python3 .claude/skills/close-run/scripts/push_ops.py --ops-branch <ops_branch>`
+   It prints one JSON line and does this:
+   - Branch only carries `ops:`/`chore(setup):` commits: fast-forward push
+     to the ops branch.
+   - Otherwise (structural work, merge commits, or the push was rejected):
+     replays the branch's ops commits that are not yet on the ops branch,
+     oldest first, onto it in a temporary worktree and pushes that.
+     Conflicts in the append-only mirror files (`ops/log/*.jsonl`,
+     `ops/inbox.jsonl`, `ops/decisions.md`) are merged line by line (a line
+     with the same `task_id`, or inbox `ts`+`request`, is replaced, not
+     duplicated). Then it merges the ops branch back into the current branch
+     and pushes it, so a PR in progress no longer carries those lines.
+   - Never force-pushes.
+   Read the result: `ops_push` `pushed`/`already` is done. `conflict` (a
+   conflict outside those files, exit 3) or `failed`/`skipped`: the commit
+   stays local; say so in `Needs you` with the `detail`. `branch_push`
+   `merge-conflict`/`failed`: the ops branch is fine; mention it in
+   `Needs you` so the PR branch is updated by hand.
 7. **Report.** Return exactly three lines, in `assistant.language` for the
    titular (field labels stay in English):
 

@@ -71,7 +71,10 @@ dialog. Three things matter:
 1. **Push policy.** The session's commits live on its own branch until
    pushed. `close-run` pushes `ops:` commits straight to `git.ops_branch`
    (`main` by default) when `git.auto_push` is true, so a task run keeps its
-   log line even though the session is discarded. Structural changes go
+   log line even though the session is discarded. This holds even when the
+   session's branch carries structural work: `close-run` replays the ops
+   commits onto `git.ops_branch` (`scripts/push_ops.py`), so no ops history
+   is stranded on a PR branch. Structural changes go
    through a pull request (`git.structural_changes: pr`). Keep
    `auto_push: true` for any installation that runs in the cloud.
 2. **Connectors.** The account's connectors (Google Sheets, Drive, the
