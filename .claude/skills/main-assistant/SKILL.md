@@ -158,6 +158,9 @@ question with `[gate:<task_id>]`). Also list every `implied_writes` entry in
 approved action, re-delegate to the same skill with the **same** `task_id`,
 `request` = the action's `prompt` plus
 `Approved by titular (<ISO ts>): <action>.` (the worker updates its log row).
+A `record decision: ...` entry is not re-delegated: run `/record-decision`
+inline with the phrasing the titular picked (no `[gate:]` needed, it is
+bookkeeping).
 Independent approved actions run in parallel. Actions not approved go under
 `Needs you:` with their `prepared_at` link. `attended=false`: do not ask;
 return them to `/process-inbox`, which parks them as `manual`.

@@ -31,8 +31,13 @@ tabs are.
   next connected `open-run` or `sync-mirror` flushes it.
 - A denied or failed commit or push is left local and reported in
   `Needs you`; the run goes on.
-- A worker never returns `NEEDS_INPUT` about logging, the mirror, commits or
-  permissions for those. If a permission prompt for bookkeeping is refused,
+- Decisions: `record-decision` runs inside a worker's close-run. A decision
+  the titular approved and that is clear is recorded there; an unclear or
+  unapproved one is not recorded and goes to `pending_approvals`
+  (`record decision: ...`), asked in the end round, recorded by
+  main-assistant inline.
+- A worker never returns `NEEDS_INPUT` about logging, the mirror, commits,
+  decisions or permissions for those. If a permission prompt for bookkeeping is refused,
   use the fallback and continue.
 
 ## When to ask

@@ -54,7 +54,10 @@ mirror formats): `references/sheet-io.md`.
    `updated: <today>` and the sections `## Facts`, `## Rules`,
    `## Open items`, `## Learnings`.
 3. **Decision.** If `decision` is set, run `Skill(record-decision)` with the
-   text, `skill`, `task_id` and rationale. Keep the line it returns.
+   text, `skill`, `task_id` and rationale. Keep the line it returns. Inside a
+   worker it never asks: a decision it cannot record comes back as
+   `decision_pending`; add it to the worker's `pending_approvals` and go on
+   (`record-decision` § In a worker).
 4. **Proposals.** For each proposal write one inbox row (never edit a skill):
    `{"ts": <now>, "source": <trigger, mapped inbox->chat>, "request": "<skill>: <proposal, max 300 chars>", "target_skill": "manage-skill", "status": "candidate", "result_link": "<task_id>"}`.
    Sheet `inbox!A:F` append, then mirror line in `ops/inbox.jsonl`; on

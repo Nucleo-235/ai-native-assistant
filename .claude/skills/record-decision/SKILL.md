@@ -5,8 +5,8 @@ description: >-
   `decisions` tab and its mirror ops/decisions.md, with a rationale link, and
   can revoke an earlier decision. Use when a run settles a choice that later
   runs must respect ("we decided X", "from now on Y", "drop the rule about Z"),
-  and from /close-run when its `decision` input is set. Runs inline, never in
-  a worker. Not for learnings (close-run writes those to the role context) or
+  and from /close-run when its `decision` input is set. Runs inline, also
+  inside a worker's close-run (it then never asks). Not for learnings (close-run writes those to the role context) or
   for procedure changes (inbox candidates for manage-skill).
 user-invocable: true
 disable-model-invocation: false
@@ -17,7 +17,9 @@ metadata:
 
 # record-decision
 
-Runs inline in the caller's context (it may ask the titular). If invoked as a
+Runs inline in the caller's context. In the main conversation it may ask the
+titular. Inside a worker (called by the worker's `/close-run`) it never asks:
+see § In a worker. If invoked as a
 run of its own (not from close-run), open with `/open-run` (skill
 `record-decision`) and close with `/close-run`. Sheet mechanics:
 `.claude/skills/close-run/references/sheet-io.md`.
@@ -39,7 +41,8 @@ run of its own (not from close-run), open with `/open-run` (skill
    (skill/role), and from when. If any of the three is unclear, or it
    contradicts an `active` line in `ops/decisions.md` without a `revoke`, ask
    the titular one AskUserQuestion with 2 to 4 concrete phrasings (plus
-   "revoke the old one"). Otherwise do not ask.
+   "revoke the old one"). Otherwise do not ask. In a worker: do not ask;
+   follow § In a worker.
 2. **Rationale.** If the rationale is longer than two sentences, write it to
    `ops/decisions/<YYYY-MM-DD>-<slug>.md` (title line `# <decision>`, then the
    rationale and the `task_id`) and use that repo path as `rationale_link`.
@@ -64,6 +67,23 @@ run of its own (not from close-run), open with `/open-run` (skill
 6. **Return** one line to the caller:
    `decision: <date> · <skill> · <status> · <decision> -> <Sheet|mirror (pending)>`
    plus `revoked: <date> · <decision>` when step 5 ran.
+
+## In a worker
+
+Subagents cannot ask the titular, and recording must not stop the work
+(`.claude/rules/autonomy.md`). Inside a worker:
+
+1. The decision passes the clarity check and is backed by the titular (the
+   request or `context` carries `Approved by titular (<ts>)` or
+   `answer from titular (<ts>)` for it, or the titular's own words state it):
+   record it normally (steps 2 to 5).
+2. Otherwise (unclear, contradicts an `active` line, or not backed by the
+   titular): record nothing. Return it to close-run as
+   `decision_pending: <decision> | <what is unclear or which line it contradicts> | <2-4 phrasings>`.
+   The worker lists it under `pending_approvals` (action
+   `record decision: <decision>`), so main-assistant asks it in the single
+   round at the end and records the approved phrasing with `/record-decision`
+   inline. The rest of the run is not affected.
 
 ## Rules
 
