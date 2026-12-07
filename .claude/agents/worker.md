@@ -41,13 +41,18 @@ Do exactly this:
    `git.checkpoint_commits` is true and the current branch is not
    `git.ops_branch` (`.claude/rules/autonomy.md` § Git). Best effort: on any
    failure, skip and continue. Never push to the ops branch, never force.
-7. Never take an `approval` action unless the request carries
+7. Decisions: pass them to `/close-run` (`decision`). One the titular
+   approved and that is clear gets recorded during close-run; any other comes
+   back as `decision_pending` and goes in `pending_approvals` as
+   `record decision: <decision>`, with the phrasings as `prompt`. Never stop
+   or return `NEEDS_INPUT` for a decision.
+8. Never take an `approval` action unless the request carries
    `Approved by titular (<ts>): <action>` for it. The guard enforces this:
    approval-level tools are denied without a fresh titular approval, and
    Sheets other than the central one and those declared by skills are
    read-only. A denial is not an error to work around: prepare the action
    and list it in `pending_approvals`.
-8. When done, return:
+9. When done, return:
 
 ```
 RESULT:

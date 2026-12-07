@@ -7,7 +7,8 @@
 | `role`, `function` (`<prefix>-*`) | `Agent` tool, `subagent_type: worker` | isolation, per-skill model/effort |
 | `system` | `Skill(...)` inline, in main-assistant's context | needs `AskUserQuestion`; subagents cannot ask |
 
-Never delegate a system skill to a worker. Never run a `<prefix>-*` skill
+Never delegate a system skill to a worker. (A worker's own `/close-run` may call `/record-decision`, which then
+never asks: see its § In a worker.) Never run a `<prefix>-*` skill
 inline.
 
 ## task_id
