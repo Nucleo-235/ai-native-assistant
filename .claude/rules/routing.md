@@ -5,7 +5,8 @@
 1. Titular writes a request.
 2. The first tool call of the turn is `Skill(main-assistant)`. Not Read, not
    Bash, not a connector. The guard hook denies anything else.
-3. `main-assistant` runs `/open-run`, triages, delegates, consolidates, runs
+3. `main-assistant` runs `/open-run`, triages, asks one round of questions
+   if any, delegates, asks one round of approvals if any, consolidates, runs
    `/close-run`, and reports in three lines (`Done:` / `Recorded:` / `Needs you:`).
 
 Exceptions:
@@ -43,14 +44,18 @@ task_id: <skill>-<YYYYMMDD>-<HHMM>-<slug>
 trigger: chat
 request: <the titular's request, verbatim, for this item>
 context: <pointers: ops/contexts/<role>.md, relevant links, prior decisions>
-constraints: do not commit; do not take irreversible or external actions without
-an explicit OK recorded in the request; return one of the result blocks below.
+constraints: top_level=false (checkpoint commits only, .claude/rules/autonomy.md);
+no approval-level action without an Approved-by-titular line in the request:
+prepare it and return it in pending_approvals; return one of the result blocks below.
 ```
 
 - Result blocks the worker returns (first line is the marker):
-  - `RESULT:` followed by what was done, what was recorded (with the log
-    `task_id`), and what still depends on the titular.
-  - `NEEDS_INPUT:` followed by one question. The worker has not closed the
+  - `RESULT:` followed by what was done, the plan with each step's level and
+    outcome, what was recorded (with the log `task_id`), assumptions made,
+    `pending_approvals` (prepared actions waiting for an OK), and what still
+    depends on the titular. Exact shape in `.claude/agents/worker.md`.
+  - `NEEDS_INPUT:` followed by one question, only when the answer changes the
+    whole plan (`.claude/rules/autonomy.md`). The worker has not closed the
     run. main-assistant asks the titular and re-delegates with the same
     `task_id` and the answer appended to `context`.
   - `RE-DELEGATE: <skill-name>` followed by why. main-assistant delegates to
@@ -79,7 +84,8 @@ System skills run inline via `Skill(...)` because they need
 | `session-start.sh` | SessionStart | Clears guard state on startup/clear; injects config summary and the R1/R2 reminder |
 | `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list; records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
 | `mark-skill.sh` | PostToolUse(Skill) | Records the invoked skill |
-| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct`); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; everything skipped under `!maintenance` |
+| `approval-mark.py` | PostToolUse(AskUserQuestion) | Writes a short-lived approval token when the titular answers `Approve` to a `[gate:<task_id>]` question (R10) |
+| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); everything skipped under `!maintenance` |
 
 State file: `${TMPDIR:-/tmp}/ai-native-assistant/<session_id>.state`.
 `ASSISTANT_GUARD=off` bypasses the guard for the session and `!maintenance`

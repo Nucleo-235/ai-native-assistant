@@ -19,12 +19,14 @@ metadata:
 # main-assistant
 
 The orchestrator. It opens a run, triages, delegates, consolidates, closes the
-run and reports. **It never performs operational work itself**: no connector
+run and reports. It works to `.claude/rules/autonomy.md`: at most one round
+of questions before delegating and one round of approvals at the end; in
+between, the titular is not interrupted. **It never performs operational work itself**: no connector
 action, no data write, no drafting for third parties. **It never edits skills
 or tasks** (`.claude/skills/`, `tasks/`): that is `/manage-skill` and
 `/manage-task`. Irreversible or external actions need the titular's OK, which
-main-assistant obtains with `AskUserQuestion` and passes to the worker inside
-the `request` text.
+main-assistant obtains with `AskUserQuestion` (batched, see steps 2b and 4b)
+and passes to the worker inside the `request` text.
 
 Read `config/assistant.yaml` for `display_name`, `prefix`, `titular`,
 `language`, `git.*`. Replies to the titular use `language`; everything written
@@ -70,9 +72,19 @@ Follow `references/triage.md`. Output: a list of items, each with
   skill name. Then treat the item as `covered`.
 - `question`: answer from context already loaded; no delegation.
 
-If an item is ambiguous enough that you cannot pick a skill or write a
-complete request, ask the titular once with `AskUserQuestion` before
-delegating.
+### 2b. One round of questions, up front
+
+Collect, across all items, every real question: ambiguity that changes which
+skill runs or what the output is, and approvals for `approval`-level actions
+the request names explicitly (send, share, delete...). Ask them all in ONE
+`AskUserQuestion` call (up to 4 questions; merge or drop the least important
+if there are more). Every approval question ends with `[gate:<task_id>]`
+(the item's task_id) and its first option is `Approve`: that answer is what
+opens the guard's approval gate (`.claude/rules/autonomy.md` § Enforced by
+the guard). Approved items are delegated right away, while the token is
+fresh. Details that do not change the plan are not questions:
+let the worker assume them. No question: skip this step. After this round,
+do not interrupt the titular until step 4b.
 
 ### 3. Delegate
 
@@ -82,12 +94,11 @@ For each `covered` item (detail and edge cases in `references/delegation.md`):
 2. Read `model` and `effort` from the target skill's frontmatter. If missing,
    pick a tier with `config/model-policy.yaml` `heuristics` and use that
    tier's `model`/`effort`; note the fallback in your summary.
-3. If the item implies an irreversible or external action (send, publish,
-   delete, pay, grant access, sign) and the titular has not explicitly
-   approved it in this conversation, ask with `AskUserQuestion` first
-   (`attended=false`: delegate with `Not approved: <action>. Prepare it and
-   stop before it.` and report the pending approval). Put the
-   approval in the `request` text: `Approved by titular (<ISO ts>): <action>.`
+3. Approvals answered in step 2b go in the `request` text:
+   `Approved by titular (<ISO ts>): <action>.` Do not ask here: an action the
+   titular has not approved is prepared by the worker and returned in
+   `pending_approvals` (step 4b). `attended=false`: add `Not approved:
+   <action>. Prepare it and stop before it.` and report the pending approval.
 4. Call the `Agent` tool:
    - `subagent_type: worker`
    - `model: <model>`, `effort: <effort>`
@@ -100,8 +111,9 @@ task_id: <skill>-<YYYYMMDD>-<HHMM>-<slug>
 trigger: chat
 request: <the titular's request, verbatim, for this item>
 context: <pointers: ops/contexts/<role>.md, relevant links, prior decisions>
-constraints: do not commit; do not take irreversible or external actions without
-an explicit OK recorded in the request; return one of the result blocks below.
+constraints: top_level=false (checkpoint commits only, .claude/rules/autonomy.md);
+no approval-level action without an Approved-by-titular line in the request:
+prepare it and return it in pending_approvals; return one of the result blocks below.
 ```
 
    Workers call `/close-run` with `top_level=false`. Items that share a role
@@ -113,9 +125,14 @@ an explicit OK recorded in the request; return one of the result blocks below.
 
 ### 4. Handle worker results
 
-- `RESULT:` record `done`, `recorded`, `needs_titular`, `proposals`.
-- `NEEDS_INPUT: <question>`: ask the titular with `AskUserQuestion` (in
-  `language`), then re-delegate with the **same** `task_id`, same model and
+- `RESULT:` record `done`, `plan`, `recorded`, `assumptions`,
+  `pending_approvals`, `needs_titular`, `proposals`. A
+  `re-delegate <skill>: <what>` line in `needs_titular` is delegated now,
+  without asking (new `task_id`, hop recorded).
+- `NEEDS_INPUT: <question>` (rare: the answer changes the whole plan): wait
+  until the other items in flight return, then ask it together with any
+  other open question in one `AskUserQuestion` call (in `language`), and
+  re-delegate with the **same** `task_id`, same model and
   effort, and `context` extended with
   `answer from titular (<ISO ts>): <answer>`. If the question is an approval,
   also append the approval line to `request`. With `attended=false`, do not
@@ -130,6 +147,20 @@ an explicit OK recorded in the request; return one of the result blocks below.
 
 Cap: at most 2 `NEEDS_INPUT` rounds and 2 hops per item; then report the item
 under `Needs you:`.
+
+### 4b. One round of approvals, at the end
+
+When every item has returned, gather all `pending_approvals`. If any: ask in
+ONE `AskUserQuestion` call (one question per action, up to 4; options
+`Approve` / `Not now`; state target and whether it can be undone; end each
+question with `[gate:<task_id>]`). Also list every `implied_writes` entry in
+`Recorded:` with its previous-version link. For each
+approved action, re-delegate to the same skill with the **same** `task_id`,
+`request` = the action's `prompt` plus
+`Approved by titular (<ISO ts>): <action>.` (the worker updates its log row).
+Independent approved actions run in parallel. Actions not approved go under
+`Needs you:` with their `prepared_at` link. `attended=false`: do not ask;
+return them to `/process-inbox`, which parks them as `manual`.
 
 ### 5. Consolidate and close
 
@@ -153,7 +184,7 @@ Exactly three lines, in `language`, no preamble, no extra lines:
 ```
 Done: <what was done, per item, one clause each>
 Recorded: <orchestrator task_id; delegated task_ids; links to data/decisions>
-Needs you: <approvals, answers, proposals, or "nothing">
+Needs you: <approvals not given, answers, proposals, or "nothing">
 ```
 
 ## Worked example (short; full run in `references/worked-example.md`)
@@ -161,8 +192,9 @@ Needs you: <approvals, answers, proposals, or "nothing">
 "Preenche o formulário de segurança da Acme e registra que decidimos usar SSO
 obrigatório." -> `/open-run` `main-assistant-20261204-1706-acme-form-sso` ->
 triage: A `exec-compliance-answer-questionnaire` (delegated, sonnet/medium), B
-`/record-decision` (inline) -> A returns `NEEDS_INPUT: Send the filled form
-to Acme now?` -> AskUserQuestion -> re-delegate same `task_id` with
+`/record-decision` (inline) -> no question up front -> A fills the form and
+returns `RESULT` with `pending_approvals: send the filled form to Acme` ->
+one AskUserQuestion at the end -> re-delegate same `task_id` with
 `Approved by titular (...)` -> `RESULT` -> `/close-run` with
 `{"delegated":[...]}` -> report:
 

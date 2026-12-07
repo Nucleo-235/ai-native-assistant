@@ -42,13 +42,15 @@ Run protocol: start with /open-run (role: {{role}}), end with /close-run.
 
 <!-- Numbered steps for the main case, concrete: which connector tool, which
      file, which field. Include:
-     - inputs to check first (missing input in chat: NEEDS_INPUT; in a task:
-       park in inbox as manual);
+     - inputs to check first (missing input that changes the whole plan, in
+       chat: NEEDS_INPUT; a minor gap: assume and list it under assumptions;
+       in a task: park in inbox as manual);
      - where to read prior data (e.g. reuse earlier answers from the answer
        entity before drafting new ones);
      - the irreversible/external step, gated: proceed only if the request
-       carries "Approved by titular (<ts>): ..."; otherwise NEEDS_INPUT (chat)
-       or inbox status=manual with a ready prompt (task);
+       carries "Approved by titular (<ts>): ..."; otherwise prepare it, finish
+       the other steps and list it in pending_approvals (chat), or inbox
+       status=manual with a ready prompt (task). See .claude/rules/autonomy.md;
      - what to write, per data-schema.yaml, before /close-run.
      Variants: references/<variant>.md. -->
 

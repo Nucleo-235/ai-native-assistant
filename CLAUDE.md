@@ -32,15 +32,21 @@ delegates `<prefix>-*` skills to the `worker` subagent with the `model` and
 `effort` declared in that skill's frontmatter. System skills (`manage-skill`,
 `manage-task`, `record-decision`, `process-inbox`, `sync-mirror`,
 `setup-assistant`) run inline, because they ask the titular questions and
-subagents cannot. A worker may return `NEEDS_INPUT: <question>` or
-`RE-DELEGATE: <skill>`; main-assistant handles both.
+subagents cannot. A worker plans its run, does every step it may take alone,
+prepares the ones that need approval and returns them in `pending_approvals`
+inside `RESULT`. It returns `NEEDS_INPUT: <question>` only when the answer
+changes the whole plan, or `RE-DELEGATE: <skill>`; main-assistant handles all
+three.
 
 **R4. Run protocol.** Every skill run opens with `/open-run` and closes with
 `/close-run`. Exactly one log line per `task_id`. main-assistant generates the
 `task_id` and passes it to the worker; a worker that returns `NEEDS_INPUT` does
-not close the run. Decisions are recorded with `record-decision`. Irreversible
-or external actions need the titular's explicit OK; in unattended runs they
-become inbox items with `status=manual` and a ready-to-paste prompt.
+not close the run. Decisions are recorded with `record-decision`. Recording
+never blocks the work: a log, mirror, decision or commit write that is denied
+or fails falls back (`ops/pending/`, local commit) and the run goes on without
+asking. Irreversible or external actions need the titular's explicit OK; in
+unattended runs they become inbox items with `status=manual` and a
+ready-to-paste prompt.
 
 **R5. Data.** Sheet first, `ops/` mirror second. A Sheet write that fails goes
 to `ops/pending/` with `pending_sync=true` and is flushed by the next
@@ -69,7 +75,7 @@ answer in `dashboard/panels.yaml`.
 `top_level=true`: main-assistant's own close in chat, a task run's close, or
 the close of a system skill the titular invoked directly (`/sync-mirror`,
 `/manage-task`...). Workers and skills called inline by another run pass
-`top_level=false` and never commit.
+`top_level=false`; they commit only as checkpoints (R10).
 Commit subjects: `ops: ...`, `skill(<name>): ...`, `task(<name>): ...`,
 `chore: ...`. Two kinds of change, two paths: **operational** commits
 (`ops:`, `chore(setup):`) are pushed by `close-run` straight to
@@ -77,6 +83,15 @@ Commit subjects: `ops: ...`, `skill(<name>): ...`, `task(<name>): ...`,
 their history; **structural** changes (skills, tasks, rules, hooks, dashboard
 source) follow `git.structural_changes`, by default a branch and a pull
 request opened by `manage-skill` or `manage-task`.
+
+**R10. Autonomy.** The titular is asked at most twice per request: one round
+of questions before delegating, one round of approvals at the end. In between
+the work runs without stopping. Actions are `free` (reads, analysis, `ops/`,
+`data/`, the log), `implied` (reversible writes the request names: proceed)
+or `approval` (external or irreversible: prepare, keep working, ask once).
+With `git.checkpoint_commits`, any run may commit its own `ops/` and `data/`
+work as it goes (`ops: wip ...`), only on a branch other than
+`git.ops_branch`, never forced. Detail in `.claude/rules/autonomy.md`.
 
 **Escape hatch.** A prompt that starts with `!maintenance` turns the guard
 off for that turn only; `ASSISTANT_GUARD=off` in the environment turns it off
@@ -86,10 +101,16 @@ system skills), never for operational work.
 
 ## Enforcement
 
-`.claude/settings.json` wires four hooks: the guard denies every tool except
+`.claude/settings.json` wires five hooks (`approval-mark.py` records titular approvals): the guard denies every tool except
 `Skill` until a skill has been invoked in the current turn, and denies edits
 under `.claude/skills/` and `tasks/` unless `manage-skill` or `manage-task` is
-running. A prompt starting with `!direct` opens the first check for that turn;
+running, and allows git commit/push only to the protocol skills or as R10
+checkpoints on a non-ops branch. Calls inside a subagent pass the first check.
+It also enforces R10 (`config/guard.json`): approval-level connector tools
+need a fresh `[gate:<task_id>]` approval from the titular, Sheet writes go
+only to declared Sheets, and hooks, settings, rules, agents, `CLAUDE.md`,
+`config/` and `templates/` change only under `!maintenance`.
+A prompt starting with `!direct` opens the first check for that turn;
 `!maintenance` opens all of them. See `.claude/rules/routing.md`.
 
 ## Language

@@ -65,8 +65,10 @@ mirror formats): `references/sheet-io.md`.
       `assistant` = `assistant.display_name`, `pending_sync` = `false`.
    b. Mode `online`: upsert by task_id on `log` (`sheet-io.md` § Upsert, one
       retry). Success: mirror with `pending_sync: false`.
-   c. Mode `mirror-only` or the write failed: set `pending_sync: true`, mirror
-      it, and write `ops/pending/<task_id>.log.json` (`op: upsert`).
+   c. Mode `mirror-only`, the write failed, or the tool call was denied
+      (permission refused): set `pending_sync: true`, mirror it, and write
+      `ops/pending/<task_id>.log.json` (`op: upsert`). Never ask the titular
+      about it and never stop the run (`.claude/rules/autonomy.md`).
    d. Mirror = `ops/log/<YYYY-MM>.jsonl` (month of `ts`; create if missing).
       If a line with this task_id exists, replace it; otherwise append.
    Exact mirror line:
@@ -79,8 +81,14 @@ mirror formats): `references/sheet-io.md`.
    and `git.auto_commit` is true. If `top_level` is missing, infer it: `true`
    when `trigger` is `task` or the prompt that started the turn invoked this
    skill directly; `false` when the prompt or delegation block contains
-   `do not commit` (a worker) or when running inside the worker agent. When
+   `do not commit` or `top_level=false` (a worker) or when running inside the worker agent. When
    still unsure, do not commit and say so in `Needs you`.
+   **Not top-level (workers, inline callees):** when `git.checkpoint_commits`
+   is true and the current branch is not `git.ops_branch`, commit this run's
+   own `ops/` and `data/` paths by name as a checkpoint
+   (`ops: wip <task_id> close`) and push the current branch only
+   (`.claude/rules/autonomy.md` § Git). Index locked or any failure: skip
+   silently; the top-level close commits it. Otherwise do not commit.
    `git add ops data <data_paths>` then
    `git commit -m "<commit_subject or ops: <skill> <task_id>>"`, ending the
    message with the attribution lines required by the session, if any.
@@ -108,6 +116,9 @@ Needs you: <what depends on the titular, or "nothing">
 
 ## Failure rules
 
+- Bookkeeping never blocks: a denied or failed Sheet write uses the pending
+  fallback, a denied or failed commit or push stays local and goes to
+  `Needs you`. Never ask the titular for these and never stop the run.
 - One retry per connector call, then mirror-only for the rest of the run.
 - Summary over 300 chars: shorten the prose, keep the JSON tail valid.
 - Never write a second log row for the same task_id; update it.

@@ -19,14 +19,17 @@ task_id: exec-compliance-answer-questionnaire-20261204-1706-acme-form
 trigger: chat
 request: Preenche o formulário de segurança da Acme
 context: ops/contexts/compliance.md; form link from the titular: <drive link>
-constraints: do not commit; do not take irreversible or external actions without
-an explicit OK recorded in the request; return one of the result blocks below.
+constraints: top_level=false (checkpoint commits only, .claude/rules/autonomy.md);
+no approval-level action without an Approved-by-titular line in the request:
+prepare it and return it in pending_approvals; return one of the result blocks below.
 ```
 
-4. Worker returns `NEEDS_INPUT: Send the filled form to Acme now?` ->
-   `AskUserQuestion` -> "yes" -> re-delegate same `task_id`, `request` +
-   `Approved by titular (2026-12-04T17:12:00Z): send the filled form to Acme.`
-   -> `RESULT`.
+4. Worker fills the form, closes its run and returns `RESULT` with
+   `pending_approvals: send the filled form to Acme`. Meanwhile
+   `/record-decision` runs inline. When both are done: one `AskUserQuestion`
+   -> "Approve" -> re-delegate same `task_id`, `request` = the action's
+   `prompt` + `Approved by titular (2026-12-04T17:12:00Z): send the filled
+   form to Acme.` -> `RESULT` (the worker updates its log row).
 5. `/close-run` summary: `Filled and sent Acme form; recorded SSO decision.
    {"delegated":["exec-compliance-answer-questionnaire-20261204-1706-acme-form",
    "record-decision-20261204-1714-sso"]}`; commit `ops: main-assistant

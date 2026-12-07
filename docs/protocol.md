@@ -55,14 +55,23 @@ an explicit OK recorded in the request; return one of the result blocks below.
 {"ts":"2026-12-04T18:41:12Z","assistant":"Ada","skill":"exec-compliance-answer-questionnaire","task_id":"exec-compliance-answer-questionnaire-20261204-1830-acme","trigger":"chat","model":"sonnet","effort":"medium","status":"ok","summary":"Drafted 42 answers for Acme form, 31 reused from Globex 2025. {\"form_id\":\"acme-2026-12\",\"answers\":42,\"reused\":31}","link":"https://drive.google.com/...","pending_sync":false}
 ```
 
-   - passes `top_level=false`, so no commit (the delegation said so).
+   - passes `top_level=false`, so no final commit (the delegation said so);
+     on a work branch it may have made `ops: wip ...` checkpoint commits of
+     its own files along the way (R10).
 5. Returns:
 
 ```
 RESULT:
 done: drafted the Acme questionnaire (42 answers, 31 reused); document on Drive
+plan: 1 free ok; 2 free ok; 3 implied ok; 4 approval prepared
 recorded: exec-compliance-answer-questionnaire-20261204-1830-acme; log + data/.../form.jsonl + answers tab
-needs_titular: review the 11 new answers and send
+assumptions: none
+pending_approvals:
+  - action: send the filled form to Acme
+    reversible: no
+    prepared_at: https://drive.google.com/...
+    prompt: Send the filled Acme questionnaire to the requester by email.
+needs_titular: review the 11 new answers
 proposals: none
 ```
 
@@ -83,9 +92,15 @@ Needs you: review the 11 new answers and send the form.
   intake questions with one `AskUserQuestion`, writes the skill and its
   `data-schema.yaml`, creates the storage, commits `skill(...)`, and step 4
   proceeds.
-- **Worker needs an approval.** It returns `NEEDS_INPUT: send the form to
-  acme@...?`; main-assistant asks the titular; re-delegates with the same
-  task_id and `context: ... titular approved sending`. One log line in the end.
+- **Worker needs an approval.** It does not stop: it prepares the send,
+  finishes the rest, closes the run and lists the send in
+  `pending_approvals`. After all items return, main-assistant asks every
+  pending approval in one `AskUserQuestion`, then re-delegates the approved
+  ones with the same task_id and `Approved by titular (<ts>): ...`. One log
+  line per task_id in the end (the re-delegation updates it).
+- **Bookkeeping denied.** A Sheet or commit permission is refused mid-run:
+  the run uses `ops/pending/` or a local commit and keeps going; nobody is
+  asked (R4, R10).
 - **Task run.** `claude -p "/exec-compliance-answer-questionnaire acme"` from
   launchd: no main-assistant; the skill itself opens and closes the run with
   `trigger=task`, commits once, and parks the "send" step in `inbox` as

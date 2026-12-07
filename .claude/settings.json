@@ -3,14 +3,20 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.py\"" }
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.py\""
+          }
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/inject-rules.py\"" }
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/inject-rules.py\""
+          }
         ]
       }
     ],
@@ -18,14 +24,29 @@
       {
         "matcher": "Skill",
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mark-skill.py\"" }
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mark-skill.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval-mark.py\""
+          }
         ]
       }
     ],
     "PreToolUse": [
       {
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/route-guard.py\"" }
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/route-guard.py\""
+          }
         ]
       }
     ]
@@ -36,13 +57,30 @@
       "Read",
       "Glob",
       "Grep",
+      "Write(ops/**)",
+      "Edit(ops/**)",
+      "Write(data/**)",
+      "Edit(data/**)",
+      "mcp__Google_Sheets__get_values",
+      "mcp__Google_Sheets__append_values",
+      "mcp__Google_Sheets__update_values",
+      "mcp__Google_Sheets__get_spreadsheet",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git add *)",
       "Bash(git commit *)",
+      "Bash(git fetch *)",
+      "Bash(git push *)",
+      "Bash(git pull --rebase *)",
+      "Bash(git rev-parse *)",
+      "Bash(git branch *)",
+      "Bash(git show *)",
       "Bash(ls *)",
-      "Bash(date *)"
-    ]
+      "Bash(date *)",
+      "Bash(mkdir -p ops/*)",
+      "Bash(mkdir -p data/*)"
+    ],
+    "defaultMode": "acceptEdits"
   }
 }

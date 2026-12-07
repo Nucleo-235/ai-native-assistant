@@ -41,6 +41,16 @@ git:
   ops_branch: main               # branch that receives ops:/chore(setup) commits directly
   structural_changes: pr         # pr | direct: how skills, tasks, rules, hooks and dashboard
                                  # source land (manage-skill, manage-task). pr = branch + pull request
+  checkpoint_commits: true       # any run may commit its ops/ and data/ work as it goes
+                                 # ("ops: wip ..."), only on a branch other than ops_branch
+                                 # (see .claude/rules/autonomy.md § Git)
+
+autonomy:                        # see .claude/rules/autonomy.md
+  bookkeeping: never_blocks      # log, mirror, learnings, ops commits: fall back, never ask
+  implied_writes: proceed        # reversible writes the request names: no question
+  approvals: batch               # external/irreversible: prepare, keep working, ask once
+                                 # (up front when named in the request, else at the end)
+  needs_input: plan_changing_only  # otherwise assume, record under assumptions, continue
 
 repo:
   url: ""                        # set by setup-assistant (git remote)
