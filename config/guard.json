@@ -25,6 +25,19 @@
     "mcp__*__trash_*"
   ],
   "approval_ttl_minutes": 30,
+  "code_repo_git": {
+    "_doc": "R9 outside the assistant repo. A running skill (a worker) may git commit/push in a code repository after a fresh titular approval ([gate:<task_id>], approval_ttl_minutes). Never on protected_branches or detached HEAD, never forced, deleted or --all. allowed_roots: absolute paths the code repos must live under (empty = any repo other than the assistant's).",
+    "enabled": true,
+    "require_approval": true,
+    "protected_branches": [
+      "main",
+      "master",
+      "production",
+      "prod",
+      "release"
+    ],
+    "allowed_roots": []
+  },
   "sheet_write_tools": [
     "mcp__Google_Sheets__append_values",
     "mcp__Google_Sheets__update_values",
@@ -46,6 +59,9 @@
     "templates/"
   ],
   "protected_path_owners": {
-    "config/assistant.yaml": ["setup-assistant", "manage-skill"]
+    "config/assistant.yaml": [
+      "setup-assistant",
+      "manage-skill"
+    ]
   }
 }

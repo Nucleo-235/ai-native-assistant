@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """PreToolUse: deny any tool until a skill has been invoked this turn (R1/R2);
 deny edits to skills/tasks unless manage-skill/manage-task is running (R6/R7);
-limit git commit/push (R9, R10 checkpoint commits on a non-ops branch).
+limit git commit/push (R9: in the assistant repo only protocol skills and R10 checkpoints
+on a non-ops branch; in code repos a running skill with a fresh titular approval, never
+on a protected branch, never forced).
 A turn opened with !direct skips the first check; !maintenance skips all of them.
 Calls made inside a subagent (a worker delegated by a running skill) pass the
 first check even when a new titular prompt has reset the turn state."""
 import json
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,27 +26,6 @@ def deny(reason):
     _lib.emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                       "permissionDecisionReason": reason}})
     sys.exit(0)
-
-
-def current_branch():
-    try:
-        out = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=_lib.project_dir(),
-                             capture_output=True, text=True, timeout=5)
-        return out.stdout.strip() if out.returncode == 0 else ""
-    except Exception:
-        return ""
-
-
-def pushes_to(cmd, branch):
-    """True if a git push command names `branch` as a destination."""
-    for seg in re.split(r"&&|\|\||;", cmd):
-        if "git push" not in seg:
-            continue
-        for tok in seg.split("git push", 1)[1].split():
-            dest = tok.split(":", 1)[-1]
-            if dest in (branch, "refs/heads/" + branch):
-                return True
-    return False
 
 
 data = _lib.read_input()
@@ -129,16 +109,49 @@ if tool in EDIT_TOOLS:
 
 if tool == "Bash":
     cmd = str((data.get("tool_input") or {}).get("command") or "")
-    if ("git commit" in cmd or "git push" in cmd) and not any(s in skills for s in GIT_OWNERS):
-        ops_branch = cfg.get("ops_branch", "main")
-        branch = current_branch()
-        checkpoints = cfg.get("checkpoint_commits", "false").lower() == "true"
-        running = bool(real_skills) or in_subagent
-        on_work_branch = branch not in ("", "HEAD", ops_branch)
-        forced = re.search(r"git push\b[^;&|]*(\s--force\b|\s-f\b|\s--force-with-lease\b|\s\+)", cmd)
-        if not (checkpoints and running and on_work_branch and not pushes_to(cmd, ops_branch) and not forced):
-            deny(f"[ai-native-assistant] R9/R10: on '{branch or 'detached HEAD'}' commits and pushes happen only "
-                 f"inside close-run, manage-skill, manage-task, sync-mirror or setup-assistant. Checkpoint "
-                 f"commits are allowed from a running skill on a branch other than '{ops_branch}', "
-                 f"never pushed to '{ops_branch}' or forced.")
+    running = bool(real_skills) or in_subagent
+    code_cfg = guard.get("code_repo_git") or {}
+    for sub, args, gdir in _lib.git_invocations(cmd, data.get("cwd") or _lib.project_dir()):
+        if sub not in ("commit", "push"):
+            continue
+        branch = _lib.repo_branch(gdir)
+        if _lib.is_assistant_repo(gdir):
+            # R9 in the assistant's own repository: protocol skills, or R10 checkpoints.
+            if any(s in skills for s in GIT_OWNERS):
+                continue
+            ops_branch = cfg.get("ops_branch", "main")
+            checkpoints = cfg.get("checkpoint_commits", "false").lower() == "true"
+            on_work_branch = branch not in ("", "HEAD", ops_branch)
+            bad_push = sub == "push" and _lib.push_problems(args, branch, [ops_branch])
+            if not (checkpoints and running and on_work_branch and not bad_push):
+                deny(f"[ai-native-assistant] R9/R10: in the assistant repository, on "
+                     f"'{branch or 'detached HEAD'}', commits and pushes happen only inside close-run, "
+                     f"manage-skill, manage-task, sync-mirror or setup-assistant. Checkpoint commits are "
+                     f"allowed from a running skill on a branch other than '{ops_branch}', never pushed to "
+                     f"'{ops_branch}' or forced.")
+            continue
+        # R9 in a code repository (any other repo): a running skill may commit and push a work
+        # branch once the titular approved it ([gate:<task_id>]); protected branches never.
+        top = _lib.repo_top(gdir) or gdir
+        if not code_cfg.get("enabled", True):
+            deny(f"[ai-native-assistant] R9: git commit/push in code repositories is disabled "
+                 f"(config/guard.json code_repo_git.enabled). Hand the commands to the titular.")
+        roots = [os.path.realpath(os.path.expanduser(r)) for r in code_cfg.get("allowed_roots") or []]
+        if roots and not any(os.path.realpath(top) == r or os.path.realpath(top).startswith(r + "/")
+                             for r in roots):
+            deny(f"[ai-native-assistant] R9: {top} is not under code_repo_git.allowed_roots in "
+                 f"config/guard.json.")
+        if not running:
+            deny(f"[ai-native-assistant] R9: git {sub} in {top} needs a running skill.")
+        if code_cfg.get("require_approval", True) and not approvals:
+            deny(f"[ai-native-assistant] R9/R10: git {sub} in code repository {top} needs the titular's "
+                 f"approval. Prepare it and return it in pending_approvals; main-assistant asks with a "
+                 f"[gate:<task_id>] question, then re-delegates.")
+        protected_branches = code_cfg.get("protected_branches") or ["main", "master"]
+        if branch in ("", "HEAD") or branch in protected_branches:
+            deny(f"[ai-native-assistant] R9: git {sub} in {top} on '{branch or 'detached HEAD'}' is not "
+                 f"allowed; work on a branch other than {', '.join(protected_branches)}.")
+        problems = _lib.push_problems(args, branch, protected_branches) if sub == "push" else []
+        if problems:
+            deny(f"[ai-native-assistant] R9: this push in {top} is not allowed ({'; '.join(problems)}).")
 sys.exit(0)

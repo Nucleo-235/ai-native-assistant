@@ -85,7 +85,7 @@ System skills run inline via `Skill(...)` because they need
 | `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list; records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
 | `mark-skill.sh` | PostToolUse(Skill) | Records the invoked skill |
 | `approval-mark.py` | PostToolUse(AskUserQuestion) | Writes a short-lived approval token when the titular answers `Approve` to a `[gate:<task_id>]` question (R10) |
-| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); everything skipped under `!maintenance` |
+| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; in the assistant repo allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); in code repos allows them to a running skill with a fresh `[gate]` approval, on a non-protected branch, never forced (`code_repo_git`); everything skipped under `!maintenance` |
 
 State file: `${TMPDIR:-/tmp}/ai-native-assistant/<session_id>.state`.
 `ASSISTANT_GUARD=off` bypasses the guard for the session and `!maintenance`

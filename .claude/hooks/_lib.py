@@ -193,3 +193,158 @@ def bash_write_targets(cmd, protected):
             if hit:
                 return hit
     return ""
+
+
+# --- R9: which git commands a shell line really runs, and in which repo -----
+import subprocess  # noqa: E402
+
+_HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+_SEPARATORS = {";", "&&", "||", "|", "&", "(", ")", "\n", ";;", "|&"}
+_WRAPPERS = {"env", "command", "sudo", "nohup", "time", "exec", "xargs", "nice"}
+_SHELLS = {"bash", "sh", "zsh", "dash"}
+
+
+def strip_heredocs(cmd):
+    """Drop heredoc bodies, so text fed to a command on stdin is not read as commands."""
+    out, lines, i = [], cmd.split("\n"), 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        for m in _HEREDOC.finditer(line):
+            tabs, word = m.group(1) == "-", m.group(3)
+            while i < len(lines):
+                body = lines[i].lstrip("\t") if tabs else lines[i]
+                i += 1
+                if body.strip() == word:
+                    break
+    return "\n".join(out)
+
+
+def _tokens(text):
+    import shlex
+    lex = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    return list(lex)
+
+
+def git_invocations(cmd, cwd, _depth=0):
+    """Return [(subcommand, args, dir)] for every `git` command the shell line runs.
+    Follows `cd`, `git -C`, env prefixes, wrappers (env, sudo, xargs...) and `bash -c`.
+    Text inside quotes, comments and heredoc bodies is not a command. When the line
+    cannot be parsed, any literal "git commit"/"git push" counts (fail closed)."""
+    found = []
+    cwd = cwd or project_dir()
+    try:
+        toks = _tokens(strip_heredocs(cmd))
+    except ValueError:
+        for sub in ("commit", "push"):
+            if re.search(r"\bgit\b[^\n;&|]*\b" + sub + r"\b", cmd):
+                found.append((sub, [], cwd))
+        return found
+    if ("$(" in cmd or "`" in cmd) and re.search(r"\bgit\b[^\n;&|]*\b(commit|push)\b", cmd):
+        for m in re.finditer(r"\bgit\b[^\n;&|]*\b(commit|push)\b", cmd):
+            found.append((m.group(1), [], cwd))
+    simple, cmds = [], []
+    for t in toks + ["\n"]:
+        if t in _SEPARATORS:
+            if simple:
+                cmds.append(simple)
+            simple = []
+        else:
+            simple.append(t)
+    for words in cmds:
+        while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+            words = words[1:]
+        while words and os.path.basename(words[0]) in _WRAPPERS:
+            words = [w for w in words[1:] if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)]
+            while words and words[0].startswith("-"):
+                words = words[1:]
+        if not words:
+            continue
+        head = os.path.basename(words[0])
+        if head == "cd":
+            target = words[1] if len(words) > 1 else os.path.expanduser("~")
+            if target != "-":
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(target)))
+            continue
+        if head in _SHELLS and "-c" in words[1:] and _depth < 3:
+            i = words.index("-c")
+            if i + 1 < len(words):
+                found += git_invocations(words[i + 1], cwd, _depth + 1)
+            continue
+        if head == "eval" and _depth < 3:
+            found += git_invocations(" ".join(words[1:]), cwd, _depth + 1)
+            continue
+        if head != "git":
+            continue
+        d, i = cwd, 1
+        while i < len(words) and words[i].startswith("-"):
+            opt = words[i]
+            if opt == "-C" and i + 1 < len(words):
+                d = os.path.normpath(os.path.join(d, os.path.expanduser(words[i + 1])))
+                i += 2
+            elif opt in ("-c", "--git-dir", "--work-tree", "--namespace") and i + 1 < len(words):
+                i += 2
+            else:
+                i += 1
+        if i < len(words):
+            found.append((words[i], words[i + 1:], d))
+    return found
+
+
+def _git(d, *args):
+    try:
+        out = subprocess.run(["git", "-C", d, *args], capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def repo_id(d):
+    """Shared git dir of the repository holding `d` (the same for all its worktrees), or ''."""
+    common = _git(d, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return os.path.realpath(common) if common else ""
+
+
+def repo_top(d):
+    return _git(d, "rev-parse", "--show-toplevel")
+
+
+def repo_branch(d):
+    return _git(d, "rev-parse", "--abbrev-ref", "HEAD")
+
+
+def is_assistant_repo(d):
+    """True when `d` is inside this assistant's repository (any of its worktrees),
+    or when it is not a git repository at all (the stricter assistant rule applies)."""
+    rid = repo_id(d)
+    return not rid or rid == repo_id(project_dir())
+
+
+def push_problems(args, branch, protected):
+    """Why a `git push` with these args is unsafe: forced, deletes, pushes every branch,
+    or lands on a protected branch. Empty list when it is fine."""
+    problems = []
+    flags = [a for a in args if a.startswith("-")]
+    pos = [a for a in args if not a.startswith("-")]
+    if any(f in ("--force", "-f", "--mirror", "--prune") or f.startswith("--force-with-lease")
+           or f.startswith("--force-if-includes") for f in flags):
+        problems.append("forced")
+    if any(f in ("--delete", "-d", "--all", "--mirror") for f in flags):
+        problems.append("deletes or pushes every branch")
+    specs = pos[1:] or ["HEAD"]
+    for spec in specs:
+        if spec.startswith("+"):
+            problems.append("forced")
+            spec = spec[1:]
+        if spec.startswith(":"):
+            problems.append("deletes a remote branch")
+        dest = spec.split(":", 1)[-1]
+        dest = dest[len("refs/heads/"):] if dest.startswith("refs/heads/") else dest
+        if dest == "HEAD":
+            dest = branch
+        if dest in protected:
+            problems.append(f"lands on protected branch '{dest}'")
+    return problems

@@ -118,10 +118,31 @@ running skill is allowed on a non-ops branch; on the ops branch, or a push to
 it, only `close-run`, `manage-skill`, `manage-task`, `sync-mirror` and
 `setup-assistant` may commit or push.
 
+## Git in code repositories
+
+The rules above are about the assistant's own repository. A code repository
+the assistant works on (any other git repo: `austral-salesforce`, an app, a
+portal) follows `code_repo_git` in `config/guard.json`:
+
+- Commit and push are `approval` actions there. The worker prepares the
+  change on a work branch, returns `commit + push + PR` in
+  `pending_approvals`, and main-assistant asks with a `[gate:<task_id>]`
+  question. After the titular approves, main-assistant re-delegates and the
+  worker commits and pushes within `approval_ttl_minutes`.
+- Never on `protected_branches` (default `main`, `master`, `production`,
+  `prod`, `release`) or a detached HEAD; never `--force`, `+refspec`,
+  `--delete`, `--all` or `--mirror`; push only the current work branch.
+- `allowed_roots`, when not empty, limits which repositories qualify.
+- Opening the PR (`gh pr create`) rides on the same approval; the guard does
+  not gate `gh` itself (known limit below).
+- The guard looks at the git commands the shell line really runs (following
+  `cd`, `git -C`, env prefixes, `bash -c`), so a commit message or a heredoc
+  that mentions "git push" is not a push.
+
 ## Enforced by the guard
 
 The levels above are not left to the model alone. `route-guard.py` enforces
-four hard limits, configured in `config/guard.json`:
+five hard limits, configured in `config/guard.json`:
 
 1. **Approval gate.** Tools in `approval_tools` (send, reply, forward, share,
    trash, delete, calendar invites, Slack posts and reactions, plus generic
@@ -144,7 +165,10 @@ four hard limits, configured in `config/guard.json`:
    edit `config/assistant.yaml`. This covers Write/Edit and the usual shell
    writes (redirects, `sed -i`, `cp`/`mv` destinations, `git checkout`);
    a script that writes files is a known gap.
-4. **Undo trail.** `implied` writes are listed in `implied_writes` with the
+4. **Git in code repositories.** `code_repo_git`: commit/push outside the
+   assistant repo need a running skill and an approval token, on a
+   non-protected branch, never forced (§ Git in code repositories).
+5. **Undo trail.** `implied` writes are listed in `implied_writes` with the
    previous-version link (convention, checked by main-assistant's report).
 
 The guard's own state (`$TMPDIR/ai-native-assistant/*.state|.approvals`)
