@@ -41,6 +41,13 @@ Do exactly this:
    `git.checkpoint_commits` is true and the current branch is not
    `git.ops_branch` (`.claude/rules/autonomy.md` § Git). Best effort: on any
    failure, skip and continue. Never push to the ops branch, never force.
+   In a code repository (any repo other than the assistant's), work on a new
+   branch; commit, push and PR are approval actions: without an
+   `Approved by titular` line for them, leave the change uncommitted on the
+   branch and list `commit + push + PR` in `pending_approvals`. With it,
+   commit and push that branch only (`git push -u origin HEAD`), never a
+   protected branch, never forced. A guard denial is not an error to work
+   around: return the commands in `pending_approvals`.
 7. Decisions: pass them to `/close-run` (`decision`). One the titular
    approved and that is clear gets recorded during close-run; any other comes
    back as `decision_pending` and goes in `pending_approvals` as

@@ -76,6 +76,11 @@ answer in `dashboard/panels.yaml`.
 the close of a system skill the titular invoked directly (`/sync-mirror`,
 `/manage-task`...). Workers and skills called inline by another run pass
 `top_level=false`; they commit only as checkpoints (R10).
+These limits apply to the assistant's own repository. In a code repository
+the assistant works on (any other git repo, e.g. a Salesforce or app repo),
+a running skill may commit and push a work branch once the titular approved
+it with a `[gate:<task_id>]` question; never on a protected branch
+(`main`, `master`...), never forced (`config/guard.json` `code_repo_git`).
 Commit subjects: `ops: ...`, `skill(<name>): ...`, `task(<name>): ...`,
 `chore: ...`. Two kinds of change, two paths: **operational** commits
 (`ops:`, `chore(setup):`) are pushed by `close-run` straight to
@@ -104,8 +109,12 @@ system skills), never for operational work.
 `.claude/settings.json` wires five hooks (`approval-mark.py` records titular approvals): the guard denies every tool except
 `Skill` until a skill has been invoked in the current turn, and denies edits
 under `.claude/skills/` and `tasks/` unless `manage-skill` or `manage-task` is
-running, and allows git commit/push only to the protocol skills or as R10
-checkpoints on a non-ops branch. Calls inside a subagent pass the first check.
+running, and in the assistant repository allows git commit/push only to the
+protocol skills or as R10 checkpoints on a non-ops branch; in code
+repositories it allows them to a running skill after a fresh `[gate:<task_id>]`
+approval, on a non-protected branch, never forced. It reads the git commands
+the shell line actually runs (following `cd` and `git -C`), not text inside
+quotes or heredocs. Calls inside a subagent pass the first check.
 It also enforces R10 (`config/guard.json`): approval-level connector tools
 need a fresh `[gate:<task_id>]` approval from the titular, Sheet writes go
 only to declared Sheets, and hooks, settings, rules, agents, `CLAUDE.md`,
