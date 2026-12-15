@@ -13,15 +13,21 @@ Do exactly this:
 2. Scaffold with the command `manage-agent` gave you
    (`python3 .claude/skills/manage-agent/scripts/scaffold.py ...`). It
    creates `agents/<name>/agent.yaml` and, for `hybrid` and `deterministic`
-   modes, `scripts/run.py` from `templates/agents/`.
+   modes, `scripts/run.py` from `templates/agents/`. For `runner: external`
+   it writes `external/INSTALL.md` (and `Code.gs` for `apps-script`) instead.
 3. Fill `agent.yaml` `steps`, `credentials` (names only), `entrypoint` and
    `trigger.watermark` from the plan.
-4. Write the scripts the build spec lists, in its order. Follow the script
+4. For `runner: external`, fill `external/INSTALL.md` and the source under
+   `agents/<name>/external/` from the build spec. Never install anything in
+   the other system.
+   Otherwise write the scripts the build spec lists, in its order. Follow the script
    rules of `.claude/rules/agents.md` (§ Modes): `--dry-run`, one log line
    through `agents/_lib/runlog.py`, credentials from the environment, no
    approval-level action, Claude only as `claude -p "/<skill> ..."`. Standard
    library only unless the spec names a dependency.
-5. Run each script with `--dry-run`. A missing credential is not a failure:
+5. An external source cannot be dry-run here: report
+   `dry_run: n/a (external)` and put the manual test in `INSTALL.md`.
+   Otherwise run each script with `--dry-run`. A missing credential is not a failure:
    the script must say which variable is missing and exit cleanly. Fix what
    fails; do not hand back a script you did not run.
 6. Run `python3 .claude/skills/manage-agent/scripts/validate.py <name>` and

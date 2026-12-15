@@ -148,3 +148,8 @@ Example: `exec-finance-reconcile-invoices` ran from chat four Mondays in a row.
 10. **Move to active.** After a few clean weeks the titular asks for
     `active`. `manage-agent` updates the status and the agent keeps running;
     pause or retire is the same kind of request.
+11. **Review.** Weeks later the scorecard flags it `gate`: most runs had
+    nothing to do. At the end of a request `main-assistant` offers to
+    re-plan it (`Re-plan` / `Later` / `Never for this flag`). On `Re-plan`,
+    `/manage-agent` sends the evidence to the planner, the titular picks
+    between two new plans, and the agent is rebuilt as an update.

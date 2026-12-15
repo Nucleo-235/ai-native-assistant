@@ -4,7 +4,8 @@ description: >-
   Reconciles the central Google Sheet with the repo mirror ops/: flushes
   ops/pending/, compares log, decisions and inbox and reports divergences,
   regenerates the skills projection (ops/skills.yaml and the Sheet `skills`
-  tab) from .claude/skills/<prefix>-*, mirrors the system tab, flags when the
+  tab) from .claude/skills/<prefix>-* and the agents projection (ops/agents.yaml
+  and the Sheet `agents` tab) from agents/*/agent.yaml, mirrors the system tab, flags when the
   dashboard artifact must be republished, then commits and optionally pushes.
   Use on request ("sync", "reconcile the sheet", "refresh the skills tab"),
   after manage-skill changes skills, or as a recurring task
@@ -25,8 +26,8 @@ Comparison detail: `references/compare.md`.
 
 1. **Open.** `/open-run` with skill `sync-mirror`, the given task_id/trigger
    (default `chat`; `task` when run by a task). It flushes `ops/pending/`.
-   If mode is `mirror-only`, do step 4 (ops/skills.yaml only), step 6 (mirror
-   only) and steps 7 to 9,
+   If mode is `mirror-only`, do step 4 (ops/skills.yaml and ops/agents.yaml
+   only), step 6 (mirror only) and steps 7 to 9,
    and report `Sheet not reachable: reconciliation skipped`.
 2. **Flush again** if open-run left files in `ops/pending/` (one attempt).
 3. **Compare log, decisions, inbox** per `references/compare.md`. Append Sheet
@@ -52,6 +53,16 @@ Comparison detail: `references/compare.md`.
       `skills!A1:J<n+1>` with the header row
       `[name, kind, role, function, model, effort, storage, dashboard, last_run, status]`
       followed by one row per skill. The `skills` tab is never appended to.
+4b. **Agents projection.**
+   a. Run `python3 .claude/skills/manage-agent/scripts/project.py --json`. It
+      reads `agents/*/agent.yaml` and `ops/log/`, writes `ops/agents.yaml` and
+      prints `{"header": [...], "rows": [[...], ...]}` (strings). No model work.
+   b. Online: if `get_spreadsheet` shows no `agents` tab, add it with one
+      `update_spreadsheet` add-sheet request (title `agents`). Then
+      `batch_clear_values` `["agents!A1:L"]`, then `update_values`
+      `agents!A1:L<n+1>` with the header and rows the script printed
+      (`n` = number of rows). The `agents` tab is never appended to.
+   c. Mirror-only: the script still writes `ops/agents.yaml`; skip the Sheet.
 5. **System tab.** `get_values` `system!A:B` and read `ops/system.yaml`.
    - Key only in the Sheet: add it to the mirror.
    - Key only in the mirror: append it to the Sheet.
@@ -68,7 +79,7 @@ Comparison detail: `references/compare.md`.
    `step=projection` (see Partial invocation). Otherwise `/close-run` with `skill: sync-mirror`,
    `model`/`effort` of the session, `status` (`ok`; `partial` when
    divergences remain or the Sheet was unreachable), a summary such as
-   `Flushed 2, appended 3 mirror lines, 1 divergence, 4 skills. {"div":1}`,
+   `Flushed 2, appended 3 mirror lines, 1 divergence, 4 skills, 1 agent. {"div":1}`,
    `commit_subject: ops: sync-mirror <YYYY-MM-DD>`, and state that this is a
    top-level run unless main-assistant invoked it (then main-assistant's own
    close commits). close-run writes the log line and commits.
@@ -80,12 +91,13 @@ Comparison detail: `references/compare.md`.
 ## Partial invocation
 
 `/sync-mirror step=projection` (used by manage-skill after creating or
-updating a skill) runs only step 4 (ops/skills.yaml and the `skills` tab) and
-step 6 (panels hash), writes no log line and makes no commit: the caller's
-close-run owns both.
+updating a skill) runs only step 4 (ops/skills.yaml and the `skills` tab),
+step 4b (ops/agents.yaml and the `agents` tab) and step 6 (panels hash),
+writes no log line and makes no commit: the caller's close-run owns both.
+`manage-agent` may call it the same way after building or updating an agent.
 
 ## Rules
 
 - Never silently fix a divergence other than appending Sheet rows to the mirror.
 - One retry per connector call.
-- Never edit `.claude/skills/` or `tasks/`.
+- Never edit `.claude/skills/`, `tasks/` or `agents/`.

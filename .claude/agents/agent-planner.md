@@ -18,8 +18,12 @@ Do exactly this:
    as well as a model? If yes it is `script` in plan B. If no, say why in
    one clause.
 3. Check the runner limits in `.claude/rules/agents.md` (§ Triggers) against
-   the trigger and the credentials each plan needs. A plan that needs a
+   the trigger and the credentials each plan needs. An external runner
+   (native access in another system, installed by the titular) is an option
+   for plans B and C when the brief lists external systems. A plan that needs a
    credential the environment does not have says so under `credentials`.
+   When the brief carries `evidence` (a re-plan), start from the current
+   `agents/<name>/agent.yaml` and `plan.md` and say what changes.
 4. Write `agents/<name>/plan.md` in the format, with at least plans A and B,
    a recommendation, the skill intake, the task, and the build spec for the
    recommended plan only.

@@ -13,6 +13,7 @@ planned: <YYYY-MM-DD>   chosen: <A|B|C|none yet>
 
 ## Plan A: AI-full
 mode: ai   runner: <runner>   trigger: <type + cron or event>
+(a header line may read `runner: external (<system>)`)
 
 | # | Step | Kind | Does | Uses |
 |---|---|---|---|---|
@@ -50,6 +51,7 @@ dashboard: <none | panel proposal>
 changes to an existing skill: <none | what to add>
 
 ## Task
+(runner external: `none (runner external): system <name>, logs <sheet|none>`)
 name: <task name>   runner: <runner>   schedule: "<cron>" (<plain reading>)
 trigger: <schedule|poll|event>   event: <"" | the event name, as in .claude/rules/tasks.md>
 exec: <skill|script>   script: <path or "">   args: "agent=<name>"
@@ -68,6 +70,10 @@ inputs and outputs, and the checks that prove it works.
 Acceptance: <the dry-run output that means the agent works>
 ```
 
+For `runner: external` the build spec lists `agents/<name>/external/INSTALL.md`
+and the source files, and its Acceptance is a manual test the titular can run
+in the other system.
+
 Rules for the planner:
 
 - The two plans must differ in what runs, not in wording. If every step
@@ -79,5 +85,10 @@ Rules for the planner:
   standard-tier run; `high` a deep-tier run or many calls.
 - Name every credential a script needs. Scripts cannot use the account's
   connectors.
+- Plan C always uses `runner: external`. B may use it when the system offers
+  a deterministic runtime with native access; say what the titular must
+  install by hand.
+- When re-planning with `evidence`, start from the current agent
+  (`agent.yaml`, `plan.md`) and say what changes.
 - Write the build spec only for the recommended plan, precise enough that a
   standard-tier builder writes the files without design decisions left.

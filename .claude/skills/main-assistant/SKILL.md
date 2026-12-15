@@ -184,6 +184,15 @@ is a trigger. Options: `Build agent` / `Later` / `Never for this skill`.
   and nothing else.
 - No signal: no question.
 
+The slot is shared with review flags of running agents (`detect.py` lines
+with `"kind":"review"`, from triage). Order: a trigger stated in the request,
+`failing`, a log `trigger` candidate, the other flags, `repetition`. A review
+question names the agent and the evidence; options `Re-plan` / `Later` /
+`Never for this flag`.
+- `Re-plan`: invoke `/manage-agent` inline with `agent`, `flag`, `evidence`;
+  add its `task_id` to `delegated`.
+- `Later` / `Never`: `detect.py --mark agent:<name>:<flag> <later|never>`.
+
 ### 5. Consolidate and close
 
 1. Collect every delegated `task_id` (including hops and manage-skill runs).

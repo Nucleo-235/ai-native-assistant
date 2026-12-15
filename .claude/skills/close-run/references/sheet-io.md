@@ -13,6 +13,10 @@ spreadsheet `sheets.spreadsheet_id` (written `<sid>`). Rules: `.claude/rules/dat
 | `inbox` | `inbox!A:F` | ts, source, request, target_skill, status, result_link |
 | `system` | `system!A:B` | key, value |
 | `skills` | `skills!A:J` | name, kind, role, function, model, effort, storage, dashboard, last_run, status |
+| `agents` | `agents!A:L` | name, skill, mode, trigger, runner, status, plan, last_run, runs_30d, ok_30d, review_open, flag |
+
+`skills` and `agents` are generated: only `sync-mirror` writes them (clear and
+rewrite, never append).
 
 A row is always written as an array in exactly this column order. Empty
 values are `""`, never omitted. Booleans are `true`/`false` (JSON) and
@@ -82,6 +86,7 @@ For each file in `ops/pending/*.json`, oldest `created` first:
 | inbox | `ops/inbox.jsonl` | one JSON object per line, the 6 keys in column order |
 | system | `ops/system.yaml` | flat `key: value` map |
 | skills | `ops/skills.yaml` | `skills:` list of objects with the 10 keys |
+| agents | `ops/agents.yaml` | written by `project.py` (`sync-mirror`), not by close-run |
 
 Write JSONL lines with a single `\n` terminator and no trailing spaces. Create
 the file (and month file) if missing.

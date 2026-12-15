@@ -110,7 +110,11 @@ and deterministic-first) with a higher-tier model, the titular picks, and a
 cheaper model builds the pick. The agent is built to `draft`; turning its
 trigger on is a separate request from the titular, never the assistant's own
 initiative. A script logs one line per run and never takes an `approval`
-action: it writes an inbox row with `status=manual`. Detail in
+action: it writes an inbox row with `status=manual`. An agent may live in
+another system (`runner: external`), installed by the titular from
+`INSTALL.md`. Running agents are scored in the generated `agents` tab and
+`ops/agents.yaml`; a flagged one (`failing`, `gate`, `promote`, `idle`) is
+offered for re-planning in the same single offer slot. Detail in
 `.claude/rules/agents.md`.
 
 **Escape hatch.** A prompt that starts with `!maintenance` turns the guard
@@ -154,7 +158,7 @@ written in English. Replies to the titular follow `language` in
 | Operational mirror | `ops/` (log, decisions, inbox, system, pending, contexts) |
 | Per-skill data | `data/<prefix>/<role>/[<function>/]` |
 | Recurring tasks | `tasks/*.yaml`, runners in `tasks/runners/` |
-| Agents | `agents/<name>/` (`agent.yaml`, `plan.md`, `scripts/`), helper `agents/_lib/` |
+| Agents | `agents/<name>/` (`agent.yaml`, `plan.md`, `scripts/`, `external/`), helper `agents/_lib/` |
 | Agent template | `templates/agents/` |
 | Subagents | `.claude/agents/{worker,agent-planner,agent-builder}.md` |
 | Dashboard source | `dashboard/index.html`, `dashboard/panels.yaml` |

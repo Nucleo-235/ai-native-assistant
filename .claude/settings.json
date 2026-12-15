@@ -84,6 +84,7 @@
       "Bash(python3 .claude/skills/manage-agent/scripts/detect.py *)",
       "Bash(python3 .claude/skills/manage-agent/scripts/scaffold.py *)",
       "Bash(python3 .claude/skills/manage-agent/scripts/validate.py *)",
+      "Bash(python3 .claude/skills/manage-agent/scripts/project.py *)",
       "Write(agents/**)",
       "Edit(agents/**)"
     ],

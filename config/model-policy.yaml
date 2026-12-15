@@ -46,3 +46,10 @@ agents:
     min_runs: 3         # chat runs of one function skill inside the window
     window_days: 30
     snooze_days: 30     # after "Later", wait this long and min_runs new runs
+  review:               # flags for agents that already run (.claude/rules/agents.md)
+    min_runs: 8
+    window_days: 30
+    empty_rate: 0.5     # share of runs with nothing to do -> flag "gate"
+    judgment_rate: 0.1  # an ai step that mattered in fewer runs than this -> "promote"
+    error_rate: 0.3     # share of runs not ok -> "failing"
+    idle_days: 45

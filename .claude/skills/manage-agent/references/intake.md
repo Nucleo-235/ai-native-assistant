@@ -22,7 +22,8 @@ first with "(Recommended)", then the nearest others (2-4 total).
 Rules: schedule gives the cron in plain words; poll names what is checked
 (mail label, Sheet, channel); event names the event; `manual` goes last and
 means "this is a skill" (hand over to `/manage-skill`). Skip when the request
-or `trigger_hint` states the trigger.
+or `trigger_hint` states the trigger. The runner is the planner's call: it
+may propose `external` (another system) and the plan choice shows it.
 
 ## Process (header `Process`)
 

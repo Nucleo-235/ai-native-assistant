@@ -5,8 +5,8 @@ artifact (a private page on claude.ai that the titular can share). It is one
 self-contained HTML file: no build, no external fonts, scripts or CDNs.
 `panels.yaml` declares extra panels (see its header).
 
-The page reads the five central tabs (`log`, `decisions`, `inbox`, `system`,
-`skills`) through one interface, `adapter.loadTabs([...])`, with two adapters:
+The page reads the six central tabs (`log`, `decisions`, `inbox`, `system`,
+`skills`, `agents`) through one interface, `adapter.loadTabs([...])`, with two adapters:
 
 | `data_source` | Adapter | Capability the page needs |
 |---|---|---|
@@ -14,6 +14,9 @@ The page reads the five central tabs (`log`, `decisions`, `inbox`, `system`,
 | `db` | Reads artifact DB collections of the same names, one document per row; the inbox form adds a document to `inbox` | `db` and `user` |
 
 If the capability is missing, the page shows a banner and whatever loaded.
+The `agents` tab is optional: it appears after the first `/sync-mirror` that
+runs the agents projection. Until then (or if it cannot be read) the Agents
+section shows "No agents yet." and nothing else is affected.
 
 ## Placeholders
 
@@ -100,6 +103,7 @@ viewers who need the page have no Sheets connector):
 | `inbox` | `inbox/<id>` (id = `<ts compact>-<slug>`; rows added by the page get a generated id) | ts, source, request, target_skill, status, result_link |
 | `system` | `system/<key>` | key, value |
 | `skills` | `skills/<name>` | name, kind, role, function, model, effort, storage, dashboard, last_run, status |
+| `agents` | `agents/<name>` | name, skill, mode, trigger, runner, status, plan, last_run, runs_30d, ok_30d, review_open, flag |
 | panel tabs | `<tab>/<row key>` | the tab's columns |
 
 Rules for `sync-mirror`:

@@ -9,7 +9,7 @@
    IDEA: a control-room run sheet: one row of gauges, then the ledger.
    PICTURE: the status tile row and the live run log carry the first screen.
    COLOUR and TYPE: aluminium ground, black ink, one orange pointer; system sans only (no external fonts).
-   LAYOUT: header, tiles, log full width, inbox + decisions side by side, skills, extra panels. Stacks below 900px. */
+   LAYOUT: header, tiles, log full width, inbox + decisions side by side, skills, agents, extra panels. Stacks below 900px. */
 :root{color-scheme:light dark;
   --bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#17181a,#e9eaec);
   --muted:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d6d8dc,#2e3136);--accent:#ff4f00;
@@ -32,7 +32,7 @@ button:disabled{opacity:.55;cursor:default}
 #banner:empty{display:none}
 .msg{border-radius:10px;padding:10px 14px;margin:0 0 8px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .msg.warn{border-color:var(--warn-dot)}.msg.error{border-color:var(--err-dot)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
 .tile,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .tile .lab{color:var(--muted);font-size:13px}
 .tile .val{font-size:clamp(24px,3vw,32px);font-weight:600;line-height:1.15;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -108,6 +108,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
   <h2>Skills</h2>
   <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Kind</th><th>Role</th><th>Function</th><th>Model</th><th>Effort</th><th>Dashboard</th><th>Last run</th><th>Status</th></tr></thead><tbody id="skills-body"></tbody></table></div>
 </div></section>
+<section class="band" style="padding-top:0"><div class="card">
+  <h2>Agents</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Skill</th><th>Mode</th><th>Trigger</th><th>Runner</th><th>Status</th><th>Runs 30d</th><th>Waiting on you</th><th>Flag</th><th>Last run</th></tr></thead><tbody id="agents-body"></tbody></table></div>
+</div></section>
 <section class="band panels" style="padding-top:0" id="panels-root" aria-label="Additional panels"></section>
 
 <template id="ext-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5"/></svg></template>
@@ -137,13 +141,16 @@ const CONFIG = {
   refreshSeconds: 120,
   sheetsServer: "{{sheets_connector_name}}", // connector display name (config sheets.connector_name); must match the capability declaration
 };
-const TABS = ["log", "decisions", "inbox", "system", "skills"];
+const TABS = ["log", "decisions", "inbox", "system", "skills", "agents"];
+const OPTIONAL_TABS = ["agents"];   // absent until the first /sync-mirror after upgrading; never blocks the rest of the page
+const CORE_TABS = TABS.filter(t => !OPTIONAL_TABS.includes(t));
 const HEADERS = {
   log: ["ts","assistant","skill","task_id","trigger","model","effort","status","summary","link","pending_sync"],
   decisions: ["date","skill","decision","rationale_link","status"],
   inbox: ["ts","source","request","target_skill","status","result_link"],
   system: ["key","value"],
   skills: ["name","kind","role","function","model","effort","storage","dashboard","last_run","status"],
+  agents: ["name","skill","mode","trigger","runner","status","plan","last_run","runs_30d","ok_30d","review_open","flag"],
 };
 const INBOX_STATUSES = ["open","in_progress","manual","candidate","done"];
 const placeholder = v => /^\{\{.*\}\}$/.test(String(v));
@@ -175,7 +182,7 @@ function fmtTs(s) {
 function statusClass(s) {
   s = String(s || "").toLowerCase();
   if (["ok", "done", "active"].includes(s)) return "s-ok";
-  if (s === "error") return "s-err";
+  if (s === "error" || s === "failing") return "s-err";
   return "s-warn";
 }
 const pill = s => el("span", { class: "pill " + statusClass(s), text: s || "—" });
@@ -279,7 +286,7 @@ const SheetAdapter = {
 };
 
 // --- Adapter: artifact database (capability "db"), fed by sync-mirror via db_write.
-// One collection per tab (log, decisions, inbox, system, skills, plus panel tabs); one document per row,
+// One collection per tab (log, decisions, inbox, system, skills, agents, plus panel tabs); one document per row,
 // keyed by the Sheet column names.
 const DbAdapter = {
   name: "artifact database", db: null, writable: true,
@@ -307,7 +314,7 @@ const DbAdapter = {
 // ================================================================ end of data access layer
 
 const adapter = CONFIG.dataSource === "db" ? DbAdapter : SheetAdapter;
-const state = { data: {}, headers: {}, errors: {}, extra: {}, extraErrors: {}, storedAt: null, ready: false };
+const state = { data: {}, headers: {}, errors: {}, extra: {}, extraErrors: {}, storedAt: null, ready: false, agentsReady: false };
 const banners = [];
 let PANELS = [];
 try { PANELS = JSON.parse($("panels").textContent || "[]"); if (!Array.isArray(PANELS)) throw 0; }
@@ -318,7 +325,7 @@ function renderBanner() {
   const box = $("banner"); box.replaceChildren();
   const msgs = [...banners];
   const errs = Object.entries(state.errors);
-  if (errs.length && errs.length === TABS.length && new Set(errs.map(e => e[1])).size === 1)
+  if (errs.length && errs.length === CORE_TABS.length && new Set(errs.map(e => e[1])).size === 1)
     msgs.push({ kind: "error", text: errs[0][1] + " Reload the page after fixing it." });
   else for (const [tab, m] of errs) msgs.push({ kind: "warn", text: `Tab "${tab}": ${m} Showing what loaded.` });
   for (const m of msgs) box.append(el("p", { class: "msg " + m.kind, text: m.text }));
@@ -341,6 +348,7 @@ function renderTiles() {
     tile("Errors this week", String(week.filter(r => r.status === "error").length), "status = error since Monday"),
     tile("Pending sync", String(log.filter(r => isTrue(r.pending_sync)).length), "rows only in the repo mirror"),
     tile("Skills active", String(ownSkills().filter(s => s.status === "active").length), `${CONFIG.prefix}-* skills`),
+    tile("Agents active", String(rows("agents").filter(a => a.status === "active").length), `${rows("agents").reduce((n, a) => n + (parseInt(a.review_open, 10) || 0), 0)} waiting on you`),
   );
 }
 
@@ -424,6 +432,20 @@ function renderSkills() {
   sel.value = cur;
 }
 
+function renderAgents() {
+  const list = [...rows("agents")].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const body = $("agents-body");
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 10, class: "empty", text: state.agentsReady ? "No agents yet." : "Loading…" }))); return; }
+  body.replaceChildren(...list.map(a => el("tr", {}, [
+    el("td", { text: a.name }), el("td", { text: a.skill }), el("td", { text: a.mode }), el("td", { text: a.trigger }), el("td", { text: a.runner }),
+    el("td", {}, pill(a.status)),
+    el("td", { class: "num", text: a.runs_30d === "" && a.ok_30d === "" ? "" : `${a.ok_30d || 0}/${a.runs_30d || 0}` }),
+    el("td", { class: "num", text: a.review_open }),
+    el("td", {}, a.flag ? pill(a.flag) : null),
+    el("td", { class: "t", text: fmtTs(a.last_run) }),
+  ])));
+}
+
 // ---------------------------------------------------------------- extensible panels
 function panelTab(p) {
   const src = String(p.source || "");
@@ -484,7 +506,7 @@ function renderPanels() {
   $("panels-root").replaceChildren(...sorted.map(renderPanel));
 }
 
-function renderAll() { renderBanner(); renderTiles(); renderLogFilters(); renderLog(); renderInbox(); renderDecisions(); renderSkills(); renderPanels(); }
+function renderAll() { renderBanner(); renderTiles(); renderLogFilters(); renderLog(); renderInbox(); renderDecisions(); renderSkills(); renderAgents(); renderPanels(); }
 
 // ---------------------------------------------------------------- inbox form
 function setFormEnabled(on) { for (const id of ["in-request", "in-skill", "in-priority", "in-send"]) $(id).disabled = !on; }
@@ -515,14 +537,20 @@ $("inbox-form").addEventListener("submit", async e => {
 let loading = false;
 async function refresh(fresh) {
   if (loading) return; loading = true; $("refresh").disabled = true;
+  // The agents tab is optional: load it beside the core tabs, never wait for it before the first render.
+  const opt = adapter.loadTabs(OPTIONAL_TABS, { fresh }).catch(() => null);
   try {
-    const r = await adapter.loadTabs(TABS, { fresh });
-    for (const t of TABS) if (r.data[t]) { state.data[t] = r.data[t]; state.headers[t] = r.headers[t]; }
+    const r = await adapter.loadTabs(CORE_TABS, { fresh });
+    for (const t of CORE_TABS) if (r.data[t]) { state.data[t] = r.data[t]; state.headers[t] = r.headers[t]; }
     state.errors = r.errors; state.storedAt = r.storedAt; state.ready = true;
     await loadPanelData(fresh);
     const t = r.storedAt ? new Date(r.storedAt) : new Date();
     $("fresh").textContent = (r.storedAt ? "Cached at " : "Updated ") + t.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   } finally { loading = false; $("refresh").disabled = false; renderAll(); }
+  // A missing or unreadable agents tab counts as zero rows.
+  const o = await opt;
+  for (const t of OPTIONAL_TABS) { state.data[t] = o && o.data[t] ? o.data[t] : []; state.headers[t] = o && o.headers[t] || []; }
+  state.agentsReady = true; renderAll();
 }
 
 async function start() {
@@ -538,12 +566,12 @@ async function start() {
 
   if (CONFIG.dataSource !== "db" && placeholder(CONFIG.spreadsheetId)) {
     banners.push({ kind: "error", text: "This page has not been configured: the spreadsheet id is still a placeholder. Run /setup-assistant to publish it." });
-    $("fresh").textContent = "Not configured"; state.ready = true; renderAll(); return;
+    $("fresh").textContent = "Not configured"; state.ready = state.agentsReady = true; renderAll(); return;
   }
   const init = await adapter.init();
   if (!init.ok) {
     banners.push({ kind: "error", text: init.msg + (CONFIG.dataSource === "db" ? "" : " Fallback: set dashboard.data_source to db and run /sync-mirror.") });
-    $("fresh").textContent = "Unavailable"; state.ready = true; renderAll(); return;
+    $("fresh").textContent = "Unavailable"; state.ready = state.agentsReady = true; renderAll(); return;
   }
   if (!adapter.writable) banners.push({ kind: "info", text: CONFIG.dataSource === "db"
     ? "You can read this dashboard but not write to it: the inbox form is read-only. Send new requests through chat."

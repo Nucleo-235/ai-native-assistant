@@ -53,10 +53,11 @@ If the titular chose "create":
    `application/vnd.google-apps.spreadsheet`), or with the Sheets connector if
    it offers creation.
 2. With the Sheets connector `update_spreadsheet` (batchUpdate): rename the
-   default sheet to `log`; add sheets `decisions`, `inbox`, `system`, `skills`;
+   default sheet to `log`; add sheets `decisions`, `inbox`, `system`, `skills`, `agents`;
    freeze row 1 on each.
 3. Write the header rows from `templates/central-sheet.md` with
-   `update_values` on `<tab>!A1`.
+   `update_values` on `<tab>!A1` (`skills` and `agents` are generated: header
+   row only, `sync-mirror` fills them).
 
 If the titular pasted an id: `get_spreadsheet` to list its tabs; add missing
 tabs and headers; never delete or reorder existing ones. If any tab has

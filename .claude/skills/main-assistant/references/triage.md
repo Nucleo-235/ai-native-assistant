@@ -76,7 +76,9 @@ For each item:
 2. ONE Bash call for all covered function skills of this request:
    `python3 .claude/skills/manage-agent/scripts/detect.py --skills <a,b>`.
    It prints one JSON line per candidate and nothing when there is none; it
-   already excludes skills that have an agent or were answered `never`.
+   already excludes skills that have an agent or were answered `never`. The
+   same call also prints review lines for running agents (`"kind":"review"`):
+   keep them for step 4b.
 3. Nothing else. Do not read the log yourself.
 
 This is the only Bash call triage makes.
@@ -99,4 +101,5 @@ Keep an internal list, e.g.:
 
 `depends_on` names another item whose result this one needs; such items run
 after it, not in parallel. Note: "how many forms are open" needs a data read,
-so it is `covered`, not `question`.
+so it is `covered`, not `question`. Review lines are kept at request level,
+not per item.

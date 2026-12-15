@@ -1,7 +1,7 @@
 # Central Sheet template
 
 Create one Google Spreadsheet (suggested title: `<display_name> Central`) with
-the five tabs below, each with row 1 frozen and exactly these headers. The
+the six tabs below, each with row 1 frozen and exactly these headers. The
 schema is fixed: skills never add columns; extra fields go as short JSON at
 the end of `summary`.
 
@@ -45,6 +45,19 @@ Keys written by `setup-assistant`: `assistant_name`, `prefix`, `titular`,
 
 Written by `sync-mirror` from `.claude/skills/<prefix>-*` and `ops/log/`.
 Never edit by hand.
+
+## Tab `agents` (generated)
+
+| name | skill | mode | trigger | runner | status | plan | last_run | runs_30d | ok_30d | review_open | flag |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+- `mode`: ai | hybrid | deterministic
+- `runner`: cloud | github-actions | launchd | manual | external
+- `status`: draft | shadow | active | paused | retired
+- `flag`: empty | failing | gate | promote:<step> | idle
+
+Written by `sync-mirror` from `agents/*/agent.yaml` and `ops/log/` with
+`project.py`. Never edit by hand.
 
 ## Creating it with the connector
 

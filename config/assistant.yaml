@@ -13,7 +13,7 @@ assistant:
   kit_version: "ai-native-assistant 0.2"
 
 sheets:
-  spreadsheet_id: "<fill>"      # central Sheet (tabs: log, decisions, inbox, system, skills)
+  spreadsheet_id: "<fill>"      # central Sheet (tabs: log, decisions, inbox, system, skills, agents)
   mcp_server: "<fill>"          # the connector's tool prefix, e.g. mcp__<server-id>
                                  # (run /mcp or look at a tool name such as mcp__<server>__append_values)
   connector_name: "Google Sheets"  # the connector's display name as shown in Settings > Connectors;

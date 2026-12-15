@@ -11,9 +11,14 @@ trigger:
   schedule: "{{schedule}}"         # schedule and poll: cron, local time; "" otherwise
   source: "{{source}}"             # poll: what is checked; event: the event name; "" otherwise
   watermark: ""                    # poll only: data/agents/<name>/state.json
-task: {{task}}                     # tasks/<task>.yaml (written by /manage-task); null when manual
-runner: {{runner}}                 # cloud | github-actions | launchd | manual
+task: {{task}}                     # tasks/<task>.yaml (written by /manage-task); null when manual or external
+runner: {{runner}}                 # cloud | github-actions | launchd | manual | external
 entrypoint: ""                     # hybrid and deterministic: agents/<name>/scripts/run.py
+external:                          # runner: external only (.claude/rules/agents.md § External runners)
+  system: "{{external_system}}"    # apps-script | platform-flow | mail-filter | ...; "" otherwise
+  link: ""                         # where it lives once installed (a link, never credentials)
+  logs: none                       # sheet | none
+  installed: false                 # set by /manage-agent when the titular confirms
 steps: []                          # from the chosen plan, in order:
                                    #   - {id: collect, kind: script, does: "...", uses: "..."}
                                    #   - {id: draft, kind: ai, does: "...", why_ai: "..."}

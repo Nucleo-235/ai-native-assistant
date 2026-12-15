@@ -9,12 +9,15 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _agents import parse_yaml, stats, load_log, load_inbox  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ENUMS = {
     "mode": ("ai", "hybrid", "deterministic"),
     "status": ("draft", "shadow", "active", "paused", "retired"),
-    "runner": ("cloud", "github-actions", "launchd", "manual"),
+    "runner": ("cloud", "github-actions", "launchd", "manual", "external"),
     "chosen_plan": ("A", "B", "C"),
 }
 TRIGGER_TYPES = ("schedule", "poll", "event", "manual")
@@ -24,111 +27,6 @@ SECRET_PATTERNS = [
     re.compile(r"\b(?:ghp|gho|ghs|github_pat|xox[abprs]|sk-[A-Za-z]{0,6})[-_A-Za-z0-9]{20,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
 ]
-
-
-# --- a small YAML reader, good enough for agent.yaml ------------------------
-
-def strip_comment(line):
-    quote = None
-    for i, ch in enumerate(line):
-        if quote:
-            if ch == "\\" and quote == '"':
-                continue
-            if ch == quote:
-                quote = None
-        elif ch in "\"'":
-            quote = ch
-        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
-            return line[:i].rstrip()
-    return line.rstrip()
-
-
-def split_top(s):
-    """Split on commas outside quotes and brackets."""
-    parts, depth, quote, cur = [], 0, None, ""
-    for ch in s:
-        if quote:
-            cur += ch
-            if ch == quote:
-                quote = None
-            continue
-        if ch in "\"'":
-            quote = ch
-        elif ch in "[{":
-            depth += 1
-        elif ch in "]}":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            parts.append(cur)
-            cur = ""
-            continue
-        cur += ch
-    if cur.strip():
-        parts.append(cur)
-    return parts
-
-
-def scalar(s):
-    s = s.strip()
-    if len(s) >= 2 and s[0] == s[-1] == '"':
-        return re.sub(r"\\(.)", r"\1", s[1:-1])
-    if len(s) >= 2 and s[0] == s[-1] == "'":
-        return s[1:-1].replace("''", "'")
-    if s in ("null", "~", "Null", "NULL"):
-        return None
-    return s
-
-
-def value(s):
-    s = s.strip()
-    if s.startswith("["):
-        return [value(p) for p in split_top(s[1:s.rindex("]")])]
-    if s.startswith("{"):
-        out = {}
-        for p in split_top(s[1:s.rindex("}")]):
-            k, _, v = p.partition(":")
-            out[k.strip()] = value(v)
-        return out
-    return scalar(s)
-
-
-def parse_yaml(text):
-    """Top-level scalars, one-level maps, inline lists/maps, block lists of inline maps or scalars."""
-    lines = []
-    for raw in text.splitlines():
-        line = strip_comment(raw)
-        if line.strip():
-            lines.append(line)
-    out, i = {}, 0
-    while i < len(lines):
-        line = lines[i]
-        if line[0] in " \t":
-            raise ValueError("unexpected indentation: " + line.strip())
-        m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
-        if not m:
-            raise ValueError("cannot parse line: " + line.strip())
-        key, rest = m.group(1), m.group(2)
-        i += 1
-        if rest != "":
-            out[key] = value(rest)
-            continue
-        block = []
-        while i < len(lines) and lines[i][0] in " \t":
-            block.append(lines[i].strip())
-            i += 1
-        if block and block[0].startswith("- "):
-            out[key] = [value(b[2:]) for b in block if b.startswith("- ")]
-        elif block:
-            sub = {}
-            for b in block:
-                mm = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", b)
-                if not mm:
-                    raise ValueError("cannot parse line: " + b)
-                sub[mm.group(1)] = value(mm.group(2))
-            out[key] = sub
-        else:
-            out[key] = None
-    return out
 
 
 # --- checks -----------------------------------------------------------------
@@ -187,7 +85,8 @@ def check(name):
     ttype = trig.get("type")
     if ttype not in TRIGGER_TYPES:
         problems.append("trigger.type '%s' not in %s" % (ttype, "|".join(TRIGGER_TYPES)))
-    if ttype in ("schedule", "poll") and not trig.get("schedule"):
+    external = d.get("runner") == "external"
+    if ttype in ("schedule", "poll") and not trig.get("schedule") and not (external and trig.get("source")):
         problems.append("trigger.schedule is required for %s" % ttype)
     if ttype == "poll" and not trig.get("watermark"):
         problems.append("trigger.watermark is required for poll")
@@ -198,8 +97,22 @@ def check(name):
     if not skill or not os.path.isfile(os.path.join(ROOT, ".claude", "skills", str(skill), "SKILL.md")):
         problems.append("skill '%s' not found in .claude/skills/" % skill)
 
+    ext = d.get("external") if isinstance(d.get("external"), dict) else {}
+    if external:
+        if not ext.get("system"):
+            problems.append("external.system is required for runner external")
+        if not os.path.isfile(os.path.join(adir, "external", "INSTALL.md")):
+            problems.append("agents/%s/external/INSTALL.md not found (required for runner external)" % name)
+        if ext.get("logs") not in ("sheet", "none"):
+            problems.append("external.logs '%s' not in sheet|none" % ext.get("logs"))
+    elif ext.get("system"):
+        problems.append("external.system must be empty unless runner is external")
+
     task = d.get("task")
-    if task is None:
+    if external:
+        if task is not None:
+            problems.append("task must be null for runner external (no task is written)")
+    elif task is None:
         if ttype != "manual":
             problems.append("task is null but trigger.type is %s (only manual may have no task)" % ttype)
     else:
@@ -211,7 +124,7 @@ def check(name):
 
     mode = d.get("mode")
     entry = d.get("entrypoint") or ""
-    if mode in ("hybrid", "deterministic"):
+    if mode in ("hybrid", "deterministic") and not external:
         etext = read(os.path.join(ROOT, entry)) if entry else None
         if etext is None:
             problems.append("entrypoint '%s' not found (required for %s)" % (entry, mode))
@@ -245,22 +158,6 @@ def check(name):
     return problems
 
 
-def last_run(skill):
-    best = "-"
-    for path in glob.glob(os.path.join(ROOT, "ops", "log", "*.jsonl")):
-        text = read(path) or ""
-        for line in text.splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(row, dict) and row.get("skill") == skill and row.get("trigger") == "task":
-                ts = str(row.get("ts") or "")
-                if ts > best or best == "-":
-                    best = ts
-    return best
-
-
 def agent_names():
     return sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, "agents", "*", "agent.yaml"))
                   if os.path.basename(os.path.dirname(p)) != "_lib")
@@ -271,18 +168,21 @@ def list_agents():
     if not names:
         print("No agents yet.")
         return 0
-    print("| name | skill | mode | trigger | runner | status | last run |")
-    print("|---|---|---|---|---|---|---|")
+    rows, inbox = load_log(), load_inbox()
+    print("| name | skill | mode | trigger | runner | status | last run | runs 30d | review open | flag |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     for n in names:
         try:
             d = parse_yaml(read(os.path.join(ROOT, "agents", n, "agent.yaml")) or "")
         except (ValueError, IndexError):
-            print("| %s | (agent.yaml does not parse) | | | | | |" % n)
+            print("| %s | (agent.yaml does not parse) | | | | | | | | |" % n)
             continue
         t = d.get("trigger") or {}
         detail = t.get("schedule") or t.get("source") or ""
         trigger = "%s %s" % (t.get("type", "?"), detail) if detail else str(t.get("type", "?"))
-        cells = [n, d.get("skill"), d.get("mode"), trigger.strip(), d.get("runner"), d.get("status"), last_run(d.get("skill"))]
+        st = stats(d, rows, inbox)
+        cells = [n, d.get("skill"), d.get("mode"), trigger.strip(), d.get("runner"), d.get("status"),
+                 st["last_run"], st["runs_30d"], st["review_open"], st["flag"]]
         print("| " + " | ".join(str(c if c not in (None, "") else "-").replace("|", "/") for c in cells) + " |")
     return 0
 
