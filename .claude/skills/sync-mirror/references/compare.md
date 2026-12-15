@@ -29,9 +29,12 @@ empty cells to `""`.
 - Sheet only: append the JSON line to `ops/inbox.jsonl`. Report it.
 - Mirror only: report `inbox missing in Sheet: <ts>` unless a pending file
   for it exists.
-- Same key, different `status` or `result_link`: report
-  `inbox differs: <ts> status sheet=<a> mirror=<b>` (the dashboard and
-  process-inbox change status in the Sheet; do not overwrite either side).
+- Same key, different `status` or `result_link`, and no pending file for
+  that row: the Sheet wins (the dashboard and process-inbox change status
+  there). Rewrite the mirror line with the Sheet's `status` and
+  `result_link` and report `inbox status pulled: <ts> <mirror> -> <sheet>`.
+  With a pending file, report `inbox differs: <ts> status sheet=<a> mirror=<b>`
+  and change nothing.
 
 ## Output
 

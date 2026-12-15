@@ -17,7 +17,11 @@ without opening files.
    forms": `form` (one per client form) and `answer` (one per question
    answered, so answers can be reused in the next form).
 3. **Storage default:** `storage.default` from `config/assistant.yaml`.
-4. **Panels:** 1-3 panels built from the entities or the log.
+4. **Panels:** an at-a-glance view plus the detailed list (the design rule in
+   `dashboard/panels.yaml`): 1-2 glance panels (`count_by` on status, owner or
+   project; or a `latest` value) and one `list` panel of the main entity with
+   its source links, in one `section`. A log-only skill gets no panel: the
+   Runs section already counts its runs.
 
 ## Payload
 
@@ -57,12 +61,12 @@ without opening files.
     },
     {
       "header": "Dashboard",
-      "question": "Should this skill feed the dashboard? Proposed panels: 'Forms by status' (entity form, count by status), 'Answers reused per month' (entity answer, count where reused_from set, per month), 'Runs per week' (log).",
+      "question": "Should this skill feed the dashboard? Proposed block 'Security forms': at a glance 'Forms by status' and 'Forms by client' (entity form, count by field), then the detail 'Latest forms' (list: client, status, received_at, with the document link and the run that last touched it).",
       "multiSelect": false,
       "options": [
         {"label": "No", "description": "No panel"},
-        {"label": "Yes: all proposed panels", "description": "Forms by status, answers reused per month, runs per week"},
-        {"label": "Yes: forms by status only", "description": "One panel"}
+        {"label": "Yes: glance and list", "description": "Forms by status, forms by client, latest forms"},
+        {"label": "Yes: list only", "description": "Latest forms, no charts"}
       ]
     }
   ]
@@ -79,7 +83,7 @@ Rules for building the options:
   `sheet`, `both`. Labels name entity -> place. Drive (`drive`) is offered in
   the question text for document entities and chosen via Other ("documents:
   drive"). With one entity, options are `repo` / `sheet` / `drive` / `none`.
-- (d) Options: `No` / `Yes: all proposed` / `Yes: <first panel> only`.
+- (d) Options: `No` / `Yes: glance and list` / `Yes: list only`.
 
 ## Applying answers
 

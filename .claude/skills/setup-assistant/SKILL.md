@@ -69,7 +69,7 @@ Store the id in `config/assistant.yaml`.
 
 Follow `dashboard/README.md`: substitute `{{display_name}}`, `{{prefix}}`,
 `{{spreadsheet_id}}`, `{{data_source}}`, `{{sheets_connector_name}}`,
-`{{dashboard_title}}` (from `dashboard.title`; empty when unset) in a copy
+`{{dashboard_title}}` (from `dashboard.title`; empty when unset), `{{repo_url}}` (from `git remote get-url origin`, https form) and `{{repo_branch}}` (from `git.ops_branch`) in a copy
 of `dashboard/index.html`,
 publish it with the artifacts connector (`publish_version`, title
 `dashboard.title`, or `<display_name> — Dashboard` when it is empty, icon

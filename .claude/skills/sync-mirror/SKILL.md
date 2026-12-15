@@ -98,6 +98,7 @@ writes no log line and makes no commit: the caller's close-run owns both.
 
 ## Rules
 
-- Never silently fix a divergence other than appending Sheet rows to the mirror.
+- Never silently fix a divergence other than appending Sheet rows to the mirror
+  and pulling inbox status changes from the Sheet (`references/compare.md`).
 - One retry per connector call.
 - Never edit `.claude/skills/`, `tasks/` or `agents/`.

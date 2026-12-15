@@ -19,8 +19,21 @@
 #     aggregation: count_by:status   # count_by:<field> -> horizontal bar chart of row counts per value
 #                                    # latest           -> stat tile from the newest row (by ts/date)
 #                                    # list             -> table of the newest rows
-#     limit: 20                      # optional, rows shown by `list` (default 20)
+#     limit: 20                      # optional, rows shown by `list` before "Show all" (default 20)
 #     order: 10                      # position among extra panels, ascending
+#     skill: exec-compliance         # owning skill: the block links its SKILL.md and data-schema.yaml
+#     section: Security forms        # optional; panels with the same section (default: same skill)
+#                                    # render as one block: count_by/latest panels form the at-a-glance
+#                                    # row, list panels the detail table under it. Clicking a bar
+#                                    # filters the section's lists by that value.
+#     links: [document_link]         # optional, list only: URL columns shown as icons in the row's
+#                                    # Source cell (default: every column ending in _link)
+#     task_field: last_task_id       # optional, list only: column holding the run's task_id; the row
+#                                    # gets a link that finds that run in the repository (default:
+#                                    # last_task_id when the tab has it)
+#
+# Design rule: every skill block gives an at-a-glance view (counts by status, by owner/project,
+# a latest value) AND the detailed list with each row's source, so history is one click away.
 #
 # With dashboard.data_source: db, entity and sheet sources are read from the
 # artifact DB collection named like the tab; sync-mirror mirrors those tabs too.

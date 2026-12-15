@@ -48,7 +48,9 @@ never does an item's work itself.
       - error: leave `status=open`, note the row in the summary.
    4. Write the new status the same way as 3.1.
 4. Ready prompt for `manual` rows (one line, pasteable in chat):
-   `/main-assistant <original request> -- pending: <question or action>. Approved by titular: <fill>.`
+   `/main-assistant <original request> -- pending: <question or action>. Approved by titular: <fill>. (run <orchestrator task_id>)`
+   The trailing run id links the row to its log line and session on the
+   dashboard (`.claude/rules/data.md` § Inbox rows).
 5. `/close-run` with `status` (`ok`, `partial` if any row is manual or
    errored), summary
    `Processed <n> inbox rows. {"done":[...ts],"manual":[...ts],"errors":[...ts],"delegated":["<orchestrator task_ids>"]}`.
