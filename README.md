@@ -19,7 +19,7 @@ assistant, except recurring tasks, which are thin wrappers around one skill
 | Skill factory | `.claude/skills/manage-skill` | Creates/updates role and function skills; asks model, data model, storage and dashboard |
 | Run protocol | `.claude/skills/open-run`, `close-run`, `record-decision` | Config/context load, one log line per run, decisions |
 | Recurring tasks | `tasks/*.yaml`, `.claude/skills/manage-task` | One skill per task, rendered to launchd, GitHub Actions or a cloud task |
-| Agents | `agents/`, `.claude/skills/manage-agent` | A skill plus a trigger plus a runtime; two plans compared, built as a draft, turned on by you |
+| Agents | `agents/`, `.claude/skills/manage-agent` | A skill plus a trigger plus a runtime (here or in another system); two plans compared, built as a draft, turned on by you |
 | Mirror and history | `ops/` | Log, decisions, inbox, system and contexts, committed |
 | Reconciliation | `.claude/skills/sync-mirror` | Sheet <-> repo, skills projection, pending flush |
 | Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, skills |
@@ -68,7 +68,8 @@ assistant, except recurring tasks, which are thin wrappers around one skill
    `manage-agent` compares two plans (the skill on a schedule, or a script
    that calls Claude only when there is work), you pick, and it builds the
    agent as a draft. Nothing runs until you ask to turn it on. The assistant
-   also offers this once when a skill you run from chat keeps repeating.
+   also offers this once when a skill you run from chat keeps repeating. The
+   dashboard Agents section scores running agents.
 
 ## Naming
 

@@ -81,6 +81,21 @@ A script runs without Claude, so it cannot use the account's connectors. It
 needs its own access. `agent.yaml` lists the names only; the values live in
 GitHub secrets or the local keychain, never in the repository.
 
+**What is an external agent?**
+An agent that lives in another system, for example a script project bound to a
+spreadsheet. The repository keeps its source and an `INSTALL.md`; you install
+it. It can log each run to the Sheet, so it still shows on the scorecard.
+
+**What do the flags on the Agents panel mean?**
+`failing`: too many runs ended in error. `gate`: an AI agent that mostly found
+nothing to do, so a script should check first. `promote`: an AI step rarely
+changes the result, so it can become a script. `idle`: switched on but silent.
+Thresholds are in `config/model-policy.yaml` under `agents.review`.
+
+**Will the assistant change a running agent by itself?**
+No. It offers once; `Later` and `Never for this flag` are kept. A re-plan goes
+through the same two-plan choice as a new agent.
+
 **Can mail or chat trigger an agent?**
 Not as a push. Mail, chat and Sheets cannot call into the repository, so the
 agent uses a `poll` trigger: a schedule plus a cheap check against a

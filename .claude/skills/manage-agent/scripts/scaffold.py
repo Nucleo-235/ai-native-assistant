@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Create agents/<name>/agent.yaml (and scripts/run.py for hybrid/deterministic) from templates/agents/.
+"""Create agents/<name>/agent.yaml (and scripts/run.py for hybrid/deterministic, or external/ for
+runner external) from templates/agents/.
 
 Called by manage-agent (Create step 7). Python 3 stdlib only.
 """
@@ -13,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MODES = ("ai", "hybrid", "deterministic")
 TRIGGERS = ("schedule", "poll", "event", "manual")
-RUNNERS = ("cloud", "github-actions", "launchd", "manual")
+RUNNERS = ("cloud", "github-actions", "launchd", "manual", "external")
 
 
 def fill(text, values):
@@ -48,6 +49,7 @@ def main():
     ap.add_argument("--review-load", required=True)
     ap.add_argument("--chosen-plan", required=True)
     ap.add_argument("--description", required=True)
+    ap.add_argument("--external-system", default="", help="required with --runner external (apps-script, ...)")
     ap.add_argument("--force", action="store_true", help="skip the skill-exists and agent-exists checks")
     a = ap.parse_args()
 
@@ -66,7 +68,14 @@ def main():
         errors.append("skill must be lowercase letters, digits and hyphens")
     elif not a.force and not os.path.isfile(os.path.join(ROOT, ".claude", "skills", a.skill, "SKILL.md")):
         errors.append("skill not found: .claude/skills/%s/SKILL.md (use --force to skip)" % a.skill)
-    task = "null" if a.task in ("", "null", "None") else a.task
+    external = a.runner == "external"
+    if external and not a.external_system.strip():
+        errors.append("--external-system is required with --runner external")
+    if not external and a.external_system:
+        errors.append("--external-system is only valid with --runner external")
+    if a.external_system and not NAME_RE.match(a.external_system):
+        errors.append("external system must be lowercase letters, digits and hyphens (apps-script)")
+    task = "null" if external or a.task in ("", "null", "None") else a.task
     if task != "null" and not NAME_RE.match(task):
         errors.append("task must be a task name (lowercase, digits, hyphens) or null")
     adir = os.path.join(ROOT, "agents", a.name)
@@ -80,7 +89,7 @@ def main():
     values = {
         "name": a.name, "description": dq(a.description), "skill": a.skill, "mode": a.mode,
         "trigger_type": a.trigger_type, "schedule": dq(a.schedule), "source": dq(a.source),
-        "task": task, "runner": a.runner, "lands_in": plain(a.lands_in),
+        "task": task, "runner": a.runner, "external_system": a.external_system, "lands_in": plain(a.lands_in),
         "review_load": dq(a.review_load), "chosen_plan": a.chosen_plan,
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
@@ -88,7 +97,7 @@ def main():
         yaml_text = fill(fh.read(), values)
     if a.trigger_type == "poll":
         yaml_text = re.sub(r'^(\s+watermark:) ""', r'\1 data/agents/%s/state.json' % a.name, yaml_text, flags=re.M)
-    if a.mode in ("hybrid", "deterministic"):
+    if a.mode in ("hybrid", "deterministic") and not external:
         yaml_text = re.sub(r'^(entrypoint:) ""', r'\1 agents/%s/scripts/run.py' % a.name, yaml_text, flags=re.M)
 
     written = []
@@ -98,7 +107,20 @@ def main():
         fh.write(yaml_text)
     written.append(path)
 
-    if a.mode in ("hybrid", "deterministic"):
+    if external:
+        edir = os.path.join(adir, "external")
+        os.makedirs(edir, exist_ok=True)
+        ev = {"name": a.name, "skill": a.skill, "external_system": a.external_system}
+        copies = [("INSTALL.md", os.path.join("external", "INSTALL.md"))]
+        if a.external_system == "apps-script":
+            copies.append((os.path.join("apps-script", "Code.gs"), os.path.join("external", "Code.gs")))
+        for src, dst in copies:
+            with open(os.path.join(ROOT, "templates", "agents", "external", src)) as fh:
+                text = fill(fh.read(), ev)
+            with open(os.path.join(adir, dst), "w") as fh:
+                fh.write(text)
+            written.append(os.path.join(adir, dst))
+    elif a.mode in ("hybrid", "deterministic"):
         sdir = os.path.join(adir, "scripts")
         os.makedirs(sdir, exist_ok=True)
         with open(os.path.join(ROOT, "templates", "agents", "run.py")) as fh:

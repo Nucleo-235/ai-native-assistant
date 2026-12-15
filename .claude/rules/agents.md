@@ -20,6 +20,7 @@ those are how the assistant delegates, not what it delivers.
 | `agent.yaml` | The definition (shape in `templates/agents/agent.yaml`) | `manage-agent` |
 | `plan.md` | The alternatives compared, the one chosen, its build spec | `agent-planner` |
 | `scripts/` | Deterministic steps (`hybrid` and `deterministic` modes) | `agent-builder` |
+| `external/` | Source and `INSTALL.md` of an automation that lives in another system (`runner: external`) | `agent-builder` |
 
 `agents/_lib/runlog.py` is the shared helper scripts use to write a log line.
 Names are lowercase letters, digits and hyphens and describe cadence and job
@@ -27,8 +28,9 @@ Names are lowercase letters, digits and hyphens and describe cadence and job
 (`agents/*/agent.yaml`); there is no registry file. Only `manage-agent` (and
 the subagents it delegates to) writes under `agents/`.
 
-The agent's "when" is always a task: `tasks/<task>.yaml`, written by
-`manage-task` (`.claude/rules/tasks.md`). The agent's "what" is always a
+The agent's "when" is a task: `tasks/<task>.yaml`, written by
+`manage-task` (`.claude/rules/tasks.md`). Two cases have no task: a
+`manual` trigger and `runner: external` (§ External runners). The agent's "what" is always a
 function skill, written by `manage-skill`. `manage-agent` calls both inline
 and never writes their files itself.
 
@@ -67,6 +69,10 @@ Rules for scripts (`agents/<name>/scripts/`):
 | `event` | a GitHub event, or an external system calling in | `github-actions` (any workflow event; a webhook arrives as `repository_dispatch`), `cloud` (pull request, release and issue events; an API call that fires the task) |
 | `manual` | the titular runs `/<skill> agent=<name>` | none |
 
+With `runner: external` the trigger is whatever the other system offers (a
+time trigger, a form submission, a sheet edit, a record change): type
+`schedule` or `event`, with `trigger.source` naming it.
+
 Runner limits that shape a plan:
 
 - `cloud` runs at most once an hour, always starts a Claude session and has
@@ -75,6 +81,33 @@ Runner limits that shape a plan:
 - `exec: script` (no model at all) needs `github-actions`, `launchd` or
   `manual`. Scripts have no connectors: they need their own credentials.
 - `launchd` runs only while the titular's Mac is on.
+- `external` runs inside another system with that system's own access (no
+  repository secrets, no model), and the assistant cannot install or start
+  it by itself.
+
+## External runners (`runner: external`)
+
+Some automations are better built where the data lives: a script project
+bound to a spreadsheet or mailbox, a platform flow, a mail filter. This is
+what plan C (a native feature) builds, and plan B may choose it too when the
+system gives a deterministic runtime with native access.
+
+- `agent.yaml` carries `external: {system, link, logs, installed}`. There is
+  no task and `manage-task` is not called.
+- `agents/<name>/external/` holds the source the repository can keep (for
+  example `Code.gs`) and `INSTALL.md`: the steps to install, test and remove
+  it, written for the titular. Links only, never credentials.
+- Installing in the other system is done by the titular, or by a worker in an
+  attended run with an approval, where a connector can do it. `manage-agent`
+  never installs. When the titular says it is installed, `manage-agent` sets
+  `external.installed: true`, `external.link` and the status.
+- Logging: `external.logs: sheet` when the automation can append one row per
+  run to the central Sheet's `log` tab (`trigger=task`, `model=none`, summary
+  ending with `{"agent":"<name>","items":<n>}`); `sync-mirror` brings those
+  rows into `ops/log/`. Otherwise `logs: none`, and the scorecard shows no
+  runs for it.
+- An external automation never takes an `approval` action on its own design:
+  what would need one is prepared for review (a draft, an inbox row).
 
 ## Lifecycle (`status` in `agent.yaml`)
 
@@ -115,6 +148,39 @@ The offer is cheap and never nags:
 
 Thresholds live in `config/model-policy.yaml` under `agents.detect`.
 
+## Scorecard and review of running agents
+
+Every agent run ends its log `summary` with
+`{"agent":"<name>","items":<n handled>,"judgment":[<ids of the ai steps where judgment changed the output>]}`
+(`judgment` only from skill runs). From that and the log,
+`python3 .claude/skills/manage-agent/scripts/project.py` builds the
+projection `ops/agents.yaml`, which `sync-mirror` writes to the generated
+Sheet tab `agents` (the dashboard reads it):
+
+`name, skill, mode, trigger, runner, status, plan, last_run, runs_30d, ok_30d, review_open, flag`
+
+`review_open` is what waits on the titular now: inbox rows with
+`source=task`, the agent's skill as `target_skill` and status `manual` or
+`open`. `flag` is the review signal, first match wins:
+
+| Flag | When | What it suggests |
+|---|---|---|
+| `failing` | at least 3 runs in the window and `error_rate` or more of them not `ok` | re-plan or pause |
+| `gate` | mode `ai`, at least `min_runs` runs, `empty_rate` or more of them with `items` 0 | a deterministic gate in front (`hybrid`) |
+| `promote:<step>` | at least `min_runs` runs reporting `judgment`, an `ai` step named in fewer than `judgment_rate` of them | that step as a script |
+| `idle` | status `shadow` or `active`, older than `idle_days`, no run in `idle_days` | retire or fix the trigger |
+
+Thresholds: `agents.review` in `config/model-policy.yaml`. A flagged agent
+shares the single end-of-run offer slot with build candidates
+(`detect.py` prints both; order: a trigger stated in the request, `failing`,
+a log `trigger` candidate, the other flags, `repetition`). Options:
+`Re-plan` / `Later` / `Never for this flag`, recorded with
+`detect.py --mark agent:<name>:<flag> <replanned|later|never>`. `later` comes
+back after `agents.detect.snooze_days`; `never` and `replanned` are final for
+that flag (a `promote:<step>` flag is keyed with its step). A run counts
+toward `promote` only when its summary carries a `judgment` list. `Re-plan` is a
+`manage-agent` update that sends the evidence to the planner.
+
 ## Building (manage-agent)
 
 1. **Intake**, one `AskUserQuestion`, only what cannot be inferred: the
@@ -148,7 +214,8 @@ Unattended runs never build an agent: the request becomes an inbox row with
 
 ## Token discipline
 
-- Detection, scaffolding, validation and listing are scripts.
+- Detection, scaffolding, validation, listing, the projection and the review
+  flags are scripts.
 - The planner writes its detail to `plan.md` and returns a short `PLAN:`
   block; the orchestrator does not read the file back.
 - The build spec is written for the recommended plan only; if the titular

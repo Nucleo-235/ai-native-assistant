@@ -7,7 +7,8 @@ description: >-
   Y", "run this whenever Z arrives", "toda segunda faz W sozinho", "cria um
   agente", "automatiza isso", accepts main-assistant's offer to build an
   agent for a repeating task, or wants to turn an agent on, pause it, change
-  its trigger or see what agents exist. Plans at least two alternatives (AI-
+  its trigger, see what agents exist, registers an external automation's
+  install as a tracked agent or re-plans a flagged agent. Plans at least two alternatives (AI-
   full and deterministic-first) with a higher model, lets the titular pick,
   then builds with a cheaper one. The ONLY skill allowed to write under
   agents/. Not for a skill with no trigger (manage-skill), a plain schedule
@@ -38,6 +39,8 @@ Pick the branch from the request and follow only that one:
 | build an agent, automate, accepted offer | Create |
 | turn on, shadow, activate, pause, retire, change schedule or output | Update |
 | change the trigger type or the mode | Update, then re-plan (Create steps 4-9) |
+| the titular says an external agent is installed | Update |
+| re-plan a flagged agent (accepted review offer) | Update, then re-plan |
 | what agents exist, status | List |
 
 Every branch opens with `/open-run` (`skill=manage-agent`,
@@ -70,7 +73,8 @@ main-assistant passed) and ends with `/close-run`.
    process: <skill path | the steps the titular described | free>
    output: <where results land; who reviews>
    volume: <runs per month, items per run, or "unknown">
-   environment: runners=<in use or possible>; connectors=<names>; credentials=<names already available, or "none">
+   environment: runners=<in use or possible>; connectors=<names>; external=<systems in reach, e.g. apps-script, platform flows>; credentials=<names already available, or "none">
+   evidence: <review flag and its evidence, when re-planning; omit otherwise>
    context: <ops/contexts/<role>.md, links>
    write_to: agents/<name>/plan.md
    ```
@@ -95,19 +99,23 @@ main-assistant passed) and ends with `/close-run`.
 
    ```
    Build the agent <name> from agents/<name>/plan.md, plan <letter>.
-   scaffold: python3 .claude/skills/manage-agent/scripts/scaffold.py --name <name> --skill <skill> --mode <mode> --trigger-type <type> --schedule "<cron>" --source "<source>" --runner <runner> --task <task|null> --lands-in "<where>" --review-load "<text>" --chosen-plan <letter> --description "<one line>"
+   scaffold: python3 .claude/skills/manage-agent/scripts/scaffold.py --name <name> --skill <skill> --mode <mode> --trigger-type <type> --schedule "<cron>" --source "<source>" --runner <runner> [--external-system <name>] --task <task|null> --lands-in "<where>" --review-load "<text>" --chosen-plan <letter> --description "<one line>"
    ```
+
+   For `--runner external`, pass `--external-system <name>` and `--task null`.
 
    `SPEC_GAP`: continue the planner with the gap, then the builder again
    (once). `BUILT` with `dry_run` not ok after that: keep the files, close
    `partial`, report what failed.
-8. **Task** (not for `trigger.type: manual`): `/manage-task` inline with
+8. **Task** (not for `trigger.type: manual` or `runner: external`): `/manage-task` inline with
    `agent=<name>`, the values of the plan's `## Task` section,
    `enabled=false`, `commit=parent`. It asks nothing, loads no runner and
    does not commit.
 9. **Validate and commit.**
    `python3 .claude/skills/manage-agent/scripts/validate.py <name>` must
-   pass. Record the answer:
+   pass, then `/sync-mirror step=projection` so the `agents` tab and
+   `ops/agents.yaml` include the agent (if it cannot run now, put
+   `"projection":"pending"` in the summary). Record the answer:
    `python3 .claude/skills/manage-agent/scripts/detect.py --mark <skill> built`
    (`later` after `Not now`). Stage `agents/<name>/`, the skill folder(s)
    and `tasks/<task>.yaml` touched in steps 6 and 8, and new `data/`
@@ -119,28 +127,41 @@ main-assistant passed) and ends with `/close-run`.
     `Built weekly-ai-digest (hybrid, schedule). {"agent":"weekly-ai-digest","plan":"B","mode":"hybrid","skill":"exec-ai-digest","task":"weekly-ai-digest","status":"draft"}`.
     Return: the agent name, status `draft`, the dry-run result, what the
     titular must add (credentials, the pull request) and the sentence that
-    turns it on ("turn on <name> in shadow").
+    turns it on ("turn on <name> in shadow"). For `runner: external` it names
+    `agents/<name>/external/INSTALL.md` as what the titular follows, and the
+    sentence that registers it ("agent <name> is installed, <link>").
 
 ## Update
 
 Read `agents/<name>/agent.yaml`; change only what was asked.
 
+- **Installed (external).** Set `external.installed: true`,
+  `external.link` and `status` (`shadow` unless the titular says active).
+  Nothing to load.
 - **Status.** `shadow` or `active`: set `status`, then `/manage-task`
   `agent=<name>` `enabled=true` (it renders and loads the runner, or prints
   the cloud instructions). `paused`: set `status`, `/manage-task` disable.
   `retired`: confirm once, then disable and set `status` (files stay).
-  `active` is allowed only from `shadow`.
+  `active` is allowed only from `shadow`. For `runner: external` none of
+  this can be done from here: give the titular the "Pause or remove" steps of
+  `INSTALL.md` and set the status after they confirm.
 - **Schedule, args, output, review destination.** Edit `agent.yaml` and, for
   the schedule, `/manage-task` update. No planner.
 - **Trigger type or mode.** Re-plan: Create steps 4 to 9, subject
   `agent(<name>): update ...`.
 
-Validate, commit `agent(<name>): update <what>`, `/close-run`.
+- **Re-plan (review flag).** Input `agent`, `flag`, `evidence`. Create steps
+  4 to 9 with `evidence`, then
+  `detect.py --mark agent:<name>:<flag> replanned`.
+
+Validate, `/sync-mirror step=projection`, commit
+`agent(<name>): update <what>`, `/close-run`.
 
 ## List
 
 `python3 .claude/skills/manage-agent/scripts/validate.py --list` prints the
-table (name, skill, mode, trigger, runner, status, last run). Reply with it.
+table (name, skill, mode, trigger, runner, status, runs, what waits on the
+titular, flag). Reply with it.
 It changes nothing; it still opens and closes the run.
 
 ## What to log

@@ -100,7 +100,8 @@ Invoked with `agent=<name>`: read `agents/<name>/agent.yaml` first. Follow its
 nothing is written outside `ops/`, `data/` and the central Sheet) and its
 `steps` (run each `kind: script` step with the agent's scripts; do the
 `kind: ai` steps yourself). Unattended: approval-level actions become inbox
-rows with `status=manual`.
+rows with `status=manual`. End the log `summary` with
+`{"agent":"<name>","items":<n handled>,"judgment":[<ids of the ai steps where judgment changed the output>]}`.
 ```
 
 ### 7. Create storage

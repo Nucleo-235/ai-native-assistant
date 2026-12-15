@@ -48,6 +48,7 @@ task of an agent (`.claude/rules/agents.md`).
   available on the `cloud` runner.
 - `exec: skill` stays the default and the only option for `cloud`: the prompt
   is `/<skill> agent=<name> <args>`.
+- An agent with `runner: external` or a `manual` trigger has no task.
 - The task is written with `enabled: false`. It stays off until the titular
   turns the agent on.
 

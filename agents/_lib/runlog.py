@@ -52,8 +52,33 @@ def _pending(task_id, tab, op, key, row, created):
         fh.write("\n")
 
 
-def log_run(skill, task_id=None, status="ok", summary="", link="", agent=None, dry_run=False):
-    """Write exactly one log line for a run that did work. Returns the row."""
+def _with_agent(summary, agent, items):
+    """End the summary with {"agent": ..., "items": n}; merge into a trailing JSON object if there is one."""
+    tail = {"agent": agent}
+    if items is not None:
+        tail["items"] = int(items)
+    s = (summary or "").rstrip()
+    end = s.rfind("}")
+    if end == len(s) - 1 and end >= 0:
+        for i, ch in enumerate(s):
+            if ch == "{":
+                try:
+                    obj = json.loads(s[i:])
+                except ValueError:
+                    continue
+                if isinstance(obj, dict):
+                    obj.update(tail)
+                    return (s[:i] + json.dumps(obj, ensure_ascii=False, separators=(",", ":"))).strip()
+    return (s + " " + json.dumps(tail, separators=(",", ":"))).strip()
+
+
+def log_run(skill, task_id=None, status="ok", summary="", link="", agent=None, items=None, dry_run=False):
+    """Write exactly one log line for a run that did work. Returns the row.
+
+    With agent, the summary ends with {"agent":"<name>","items":<n>} (items omitted when None).
+    """
+    if agent:
+        summary = _with_agent(summary, agent, items)
     now = _now()
     task_id = task_id or "%s-%s-%s" % (skill, now.strftime("%Y%m%d-%H%M"), agent or "run")
     row = {"ts": _iso(now), "assistant": _assistant(), "skill": skill, "task_id": task_id,
@@ -84,6 +109,6 @@ def inbox_manual(request, target_skill, source="task", dry_run=False):
 if __name__ == "__main__":
     if "--dry-run" not in sys.argv:
         sys.exit("usage: runlog.py --dry-run   (self-test; writes nothing)")
-    log_run("exec-example-skill", agent="selftest", summary="self-test", dry_run=True)
+    log_run("exec-example-skill", agent="selftest", summary="self-test", items=2, dry_run=True)
     inbox_manual("Self-test: nothing to approve.", "exec-example-skill", dry_run=True)
     print("ok")

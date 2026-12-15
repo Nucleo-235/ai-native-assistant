@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Find function skills that repeat from chat and may deserve an agent (R11).
 
-  detect.py [--skills a,b,c] [--days N] [--min-runs N]
+  detect.py [--skills a,b,c] [--days N] [--min-runs N] [--no-reviews]
   detect.py --mark <skill> <built|later|never>
+  detect.py --mark agent:<name>:<flag> <replanned|later|never>
 
-Reads ops/log/*.jsonl; prints one JSON object per candidate. Python 3 stdlib only.
+Reads ops/log/*.jsonl; prints one JSON object per line: build candidates
+({"kind":"build",...}) first, then flagged running agents ({"kind":"review",...}).
+Python 3 stdlib only.
 """
 import argparse
 import glob
@@ -15,7 +18,11 @@ import signal
 import statistics
 import sys
 from collections import Counter
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _agents  # noqa: E402
+from _agents import parse_ts, read_jsonl  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 OFFERS = os.path.join(ROOT, "ops", "agent-offers.jsonl")
@@ -23,42 +30,8 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
 def policy():
-    """min_runs, window_days, snooze_days from config/model-policy.yaml (agents.detect)."""
-    out = {"min_runs": 3, "window_days": 30, "snooze_days": 30}
-    try:
-        text = open(os.path.join(ROOT, "config", "model-policy.yaml")).read()
-    except OSError:
-        return out
-    m = re.search(r"^agents:\s*\n((?:[ \t]+.*\n?|\n)*)", text, re.M)
-    block = m.group(1) if m else ""
-    for key in out:
-        k = re.search(r"^\s+%s:\s*(\d+)" % key, block, re.M)
-        if k:
-            out[key] = int(k.group(1))
-    return out
-
-
-def parse_ts(value):
-    try:
-        return datetime.strptime(str(value)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-
-
-def read_jsonl(path):
-    rows = []
-    try:
-        with open(path) as fh:
-            for line in fh:
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(obj, dict):
-                    rows.append(obj)
-    except OSError:
-        pass
-    return rows
+    """min_runs, window_days, snooze_days from config/model-policy.yaml (agents.detect only)."""
+    return _agents.policy_numbers(("agents", "detect"), {"min_runs": 3, "window_days": 30, "snooze_days": 30})
 
 
 def frontmatter_kind(skill):
@@ -106,12 +79,38 @@ def cadence(days):
     return "irregular"
 
 
-def mark(skill, answer):
-    row = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "skill": skill, "answer": answer}
+def mark(key, answer):
+    field = "key" if key.startswith("agent:") else "skill"
+    row = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), field: key, "answer": answer}
     os.makedirs(os.path.dirname(OFFERS), exist_ok=True)
     with open(OFFERS, "a") as fh:
         fh.write(json.dumps(row) + "\n")
     print(json.dumps(row))
+
+
+def reviews(pol, offers, now):
+    """One line per flagged agent, minus the flags answered never/replanned or snoozed by later."""
+    rows = _agents.load_log()
+    inbox = _agents.load_inbox()
+    for d in _agents.load_agents():
+        if d.get("status") == "retired":
+            continue
+        st = _agents.stats(d, rows, inbox)
+        if not st["flag"]:
+            continue
+        key = "agent:%s:%s" % (d.get("name"), st["flag"])
+        state, offer = "new", offers.get(key)
+        if offer:
+            ans = offer.get("answer")
+            if ans in ("never", "replanned"):
+                continue
+            if ans == "later":
+                ots = parse_ts(offer.get("ts"))
+                if ots is not None and now - ots < timedelta(days=pol["snooze_days"]):
+                    continue
+                state = "later"
+        print(json.dumps({"kind": "review", "agent": d.get("name"), "skill": d.get("skill"),
+                          "flag": st["flag"], "evidence": st["evidence"], "state": state}))
 
 
 def main():
@@ -120,11 +119,16 @@ def main():
     ap.add_argument("--skills", help="comma-separated skill names to consider")
     ap.add_argument("--days", type=int, default=pol["window_days"])
     ap.add_argument("--min-runs", type=int, default=pol["min_runs"])
-    ap.add_argument("--mark", nargs=2, metavar=("SKILL", "ANSWER"))
+    ap.add_argument("--no-reviews", action="store_true", help="skip the review lines for flagged agents")
+    ap.add_argument("--mark", nargs=2, metavar=("KEY", "ANSWER"),
+                    help="KEY is a skill (built|later|never) or agent:<name>:<flag> (replanned|later|never)")
     args = ap.parse_args()
 
     if args.mark:
-        if args.mark[1] not in ("built", "later", "never"):
+        if args.mark[0].startswith("agent:"):
+            if args.mark[1] not in ("replanned", "later", "never"):
+                ap.error("answer for an agent flag must be replanned, later or never")
+        elif args.mark[1] not in ("built", "later", "never"):
             ap.error("answer must be built, later or never")
         mark(*args.mark)
         return 0
@@ -147,8 +151,9 @@ def main():
 
     offers = {}
     for row in read_jsonl(OFFERS):
-        if row.get("skill"):
-            offers[row["skill"]] = row  # last row wins
+        k = row.get("key") or row.get("skill")
+        if k:
+            offers[k] = row  # last row wins
     has_agent = agent_skills()
     kinds = {}
 
@@ -176,10 +181,12 @@ def main():
         days = sorted({t.date() for t in tss.values()})
         cad = cadence(days)
         print(json.dumps({
-            "skill": skill, "runs": count, "window_days": args.days, "cadence": cad,
+            "kind": "build", "skill": skill, "runs": count, "window_days": args.days, "cadence": cad,
             "confidence": "repetition" if cad == "irregular" else "trigger",
             "state": state, "last_run": max(tss.values()).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }))
+    if not args.no_reviews:
+        reviews(pol, offers, now)
     return 0
 
 

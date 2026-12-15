@@ -67,7 +67,10 @@ and in `ops/`.
    `agent-builder` subagent build the pick: a function skill (via
    `manage-skill`), a task (via `manage-task`) and, in `hybrid` and
    `deterministic` modes, scripts that log with `agents/_lib/runlog.py`. It
-   builds to `draft`; the titular turns the trigger on.
+   builds to `draft`; the titular turns the trigger on. An agent may live in
+another system (`runner: external`): the repository keeps its source and
+`INSTALL.md`, and the titular installs it. Running agents get a scorecard and
+review flags (generated `agents` tab, Agents section of the dashboard).
 9. **Guard.** Four hooks enforce R1, R2, R6, R7, R9 and R11 mechanically. The
    guard is per turn: each user prompt resets it, each `Skill` call opens it.
 
@@ -78,7 +81,7 @@ and in `ops/`.
   templates. Log, decisions and inbox are rows people and the dashboard read
   live.
 - **No registry tab.** The list of skills is the filesystem. `sync-mirror`
-  writes a generated `skills` tab only so the dashboard can show it.
+  writes generated `skills` and `agents` tabs only so the dashboard can show them.
 - **Model and effort per skill.** Most operational work does not need the
   largest model. The skill declares what it needs once; the orchestrator
   applies it on every delegation.

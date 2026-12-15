@@ -88,7 +88,8 @@ def main():
         # TODO (builder): pass only what the skill needs (ids, a path), not the content.
         call_skill("items=%d" % len(items))  # the skill run writes the log line, not this script
     else:
-        runlog.log_run(SKILL, status="ok", summary=summary, agent=NAME, dry_run=ARGS.dry_run)
+        runlog.log_run(SKILL, status="ok", summary=summary, agent=NAME,
+                       items=len(items), dry_run=ARGS.dry_run)
 
     if ARGS.dry_run:
         print("[dry-run] state not saved")
