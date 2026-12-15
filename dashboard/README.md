@@ -10,13 +10,64 @@ The page reads the six central tabs (`log`, `decisions`, `inbox`, `system`,
 
 | `data_source` | Adapter | Capability the page needs |
 |---|---|---|
-| `sheet` (default) | Reads each tab with the viewer's Google Sheets connector (`get_values`, range `<tab>!A:Z`, row 1 = headers); the inbox form appends with `append_values` | `mcp` |
+| `sheet` (default) | Reads each tab with the viewer's Google Sheets connector (`get_values`, range `<tab>!A:Z`, row 1 = headers); the inbox form appends with `append_values`; the item popup changes an inbox row's status with `update_values` | `mcp` |
 | `db` | Reads artifact DB collections of the same names, one document per row; the inbox form adds a document to `inbox` | `db` and `user` |
 
 If the capability is missing, the page shows a banner and whatever loaded.
+
+## Layout: at a glance, then the detail
+
+Every section answers two questions in this order: **what is the state now**
+(tiles, bar charts, a 14-30 day run chart) and **which rows make it up** (the
+list, with search and filters), collapsed by default so the page reads as a
+summary. Clicking a bar filters the list under it and opens it; a list the
+viewer opens stays open across the automatic refresh.
+Each section names its **source** (the Sheet tab, the `ops/` mirror file and
+its git history) and each row links to the mirror file it lives in plus a
+repository search for its `task_id` (or `ts` for inbox rows), so a row's
+history is one click away. Repo paths inside text (`data/...`, `ops/...`)
+become links.
+
+Sections: Overview (needs you, runs this week, success rate, pending sync,
+inbox candidates), Runs, Inbox, Decisions, one block per skill from
+`panels.yaml` (panels sharing a `section` form one block: `count_by`/`latest`
+panels are the glance, `list` panels the detail), Skills, Agents. A new skill
+panel should follow the same rule: at least one glance panel and one list
+panel with `links`/`task_field`.
 The `agents` tab is optional: it appears after the first `/sync-mirror` that
 runs the agents projection. Until then (or if it cannot be read) the Agents
 section shows "No agents yet." and nothing else is affected.
+
+On phones (below 600px) the header stays on one row, tiles run two per row,
+tables become label/value cards, the section nav scrolls sideways, and bar
+labels drop the `<prefix>-` part of skill names (the full name stays in the
+hover title). On touch screens the icon links, small buttons and list
+toggles get a target of about 40px. Check a change at 390px wide before
+republishing.
+
+## Popups: details, origin session, status
+
+Every inbox item (a **Details** button, also in *Needs you*), every run-log
+row and every row of a skill panel opens a popup with the whole record and
+three ways to go on:
+
+- **Open origin session**: close-run adds `"session"` to the log summary
+  JSON (`.claude/skills/close-run/scripts/session-ref.sh`): a
+  `https://claude.ai/code/session_...` link, or `local:<id>`, shown as a
+  `claude --resume <id>` command to copy. An inbox item reaches its run
+  through the `task_id` it names (`.claude/rules/data.md` § Inbox rows); a
+  run logged before this existed offers "Find session in commits" (commit
+  trailers carry the session link).
+- **Copy continue prompt** (for a `manual` item, its ready prompt) and
+  **New session** (claude.ai/code). A page cannot send a message to a
+  session or open one with a prompt filled in, so the prompt is copied.
+- **Status** (inbox only, Sheet data source): Reopen / In progress / Mark
+  done write the `status` cell with `update_values`, after re-reading the
+  row and checking it still holds the same `ts` and `request`. The next
+  `/sync-mirror` pulls the new status into `ops/inbox.jsonl`.
+
+`update_values` is granted per tool, not per Sheet: the page only ever
+writes the `status` cell of the central Sheet's `inbox` tab.
 
 ## Placeholders
 
@@ -31,6 +82,8 @@ Substituted by `setup-assistant` in a copy of `index.html` before publishing
 | `{{spreadsheet_id}}` | `sheets.spreadsheet_id` |
 | `{{data_source}}` | `dashboard.data_source` (`sheet` or `db`) |
 | `{{sheets_connector_name}}` | `sheets.connector_name` (the connector's display name in Settings > Connectors) |
+| `{{repo_url}}` | `git remote get-url origin`, as `https://github.com/<owner>/<repo>` (no `.git`). Left as a placeholder, the page shows source paths without links |
+| `{{repo_branch}}` | `git.ops_branch` (where the `ops/` mirror lives) |
 
 Also check `CONFIG.sheetsServer` (default `"Google Sheets"`): it must be the
 Google Sheets connector's **display name** as the titular sees it in
@@ -55,8 +108,9 @@ the JSON form of `panels.yaml` into `<script id="panels">`.
    `base_version` = that version and the entry of `<script id="capabilities">`
    that matches `data_source`:
    - `sheet`:
-     `{"mcp":{"servers":[{"server":"Google Sheets","tools":["get_values","append_values"]}]}}`
-     Leave out `append_values` to make the inbox form read-only by design.
+     `{"mcp":{"servers":[{"server":"Google Sheets","tools":["get_values","append_values","update_values"]}]}}`
+     Leave out `append_values` to make the inbox form read-only by design,
+     and `update_values` to hide the status buttons of the item popup.
    - `db`: `{"db":{},"user":{}}`
    `declare_capabilities` publishes a new version; use its version from now on.
 4. Store the URL: `dashboard.artifact_url` in `config/assistant.yaml` and the

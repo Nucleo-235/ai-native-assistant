@@ -29,7 +29,7 @@ mirror formats): `references/sheet-io.md`.
 | `task_id` | yes | from open-run |
 | `trigger` | yes | `chat` \| `task` \| `inbox` |
 | `status` | yes | `ok` \| `partial` \| `error` |
-| `summary` | yes | English, at most 300 chars in total, including an optional JSON tail, e.g. `Sent 3 reminders. {"items":3}` |
+| `summary` | yes | English, at most 300 chars in total, including an optional JSON tail, e.g. `Sent 3 reminders. {"items":3}`. close-run adds the `session` key itself (step 5a); it does not count toward the 300 |
 | `link` | no | URL or repo path of the main output, else `""` |
 | `skill`, `model`, `effort` | yes | the skill's name and its frontmatter `model`/`effort` |
 | `role` | no | for learnings |
@@ -60,12 +60,22 @@ mirror formats): `references/sheet-io.md`.
    (`record-decision` § In a worker).
 4. **Proposals.** For each proposal write one inbox row (never edit a skill):
    `{"ts": <now>, "source": <trigger, mapped inbox->chat>, "request": "<skill>: <proposal, max 300 chars>", "target_skill": "manage-skill", "status": "candidate", "result_link": "<task_id>"}`.
+   The `task_id` in `result_link` is what lets the dashboard link the item
+   to this run and its session (`.claude/rules/data.md` § Inbox rows).
    Sheet `inbox!A:F` append, then mirror line in `ops/inbox.jsonl`; on
    failure write the mirror line and `ops/pending/<task_id>.inbox.json`
    (`op: append`).
 5. **Log line (exactly one per task_id).**
    a. Build the row with all 11 keys: `ts` = `date -u +%Y-%m-%dT%H:%M:%SZ`,
       `assistant` = `assistant.display_name`, `pending_sync` = `false`.
+      Session: run `bash .claude/skills/close-run/scripts/session-ref.sh`;
+      when it prints something, add `"session":"<that>"` to the summary's
+      JSON tail (create the tail `{"session":"..."}` if the summary has
+      none). It is a claude.ai/code session link, or `local:<id>` for a
+      local session; the dashboard shows it as "Open origin session" or a
+      `claude --resume` command. A worker's close and its main-assistant's
+      close carry the same session. A script that writes its own log line
+      (`agents/_lib/runlog.py`) has no session and adds nothing.
    b. Mode `online`: upsert by task_id on `log` (`sheet-io.md` § Upsert, one
       retry). Success: mirror with `pending_sync: false`.
    c. Mode `mirror-only`, the write failed, or the tool call was denied

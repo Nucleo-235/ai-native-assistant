@@ -26,6 +26,14 @@ Allowed values:
 - `agents.status`: `draft` | `shadow` | `active` | `paused` | `retired`
 - `agents.flag`: empty | `failing` | `gate` | `promote:<step>` | `idle`
 
+Inbox rows: any row a run writes (a proposal, a `manual` item, an open
+follow-up) names the run's `task_id`, in `result_link` or, when
+`result_link` holds an output link, as a last line `task_id: <id>` of
+`request`. The dashboard follows that id to the log line and its `session`
+(the summary JSON key close-run adds), so the titular can open the item's
+origin session. The dashboard may change an inbox row's `status` in the
+Sheet (open, in_progress, done); `sync-mirror` copies it to the mirror.
+
 `ts` and `date` are ISO 8601 UTC (`2026-12-04T17:06:00Z`, `2026-12-04`).
 `task_id` is `<skill>-<YYYYMMDD>-<HHMM>-<slug>`; a second write with the same
 `task_id` updates the existing row instead of appending.

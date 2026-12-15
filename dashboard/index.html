@@ -4,127 +4,254 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{dashboard_title}}</title>
+<meta name="claude:search" content="Operations dashboard of an AI assistant, read live from a Google Sheet: an at-a-glance row of tiles and bar charts per section (runs, inbox, decisions, skill panels, skills, agents) with the detailed list and its source file under each. Click a bar to filter the list. Status board, activity monitor, run log.">
 <style>
 /* VOICE: operational instrument panel; calm, factual, newest first.
-   IDEA: a control-room run sheet: one row of gauges, then the ledger.
-   PICTURE: the status tile row and the live run log carry the first screen.
-   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; system sans only (no external fonts).
-   LAYOUT: header, tiles, log full width, inbox + decisions side by side, skills, agents, extra panels. Stacks below 900px. */
+   IDEA: every section reads twice: a glance row (gauges, bars) and, under it, the ledger with its source.
+   PICTURE: the overview (needs-you, runs, success) and the 30-day run chart carry the first screen.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer, one blue series, status colours only for status; system sans only.
+   LAYOUT: header + section nav, overview, then Runs, Inbox, Decisions, skill panels, Skills, Agents; each = glance grid + details list. Stacks below 900px. */
 :root{color-scheme:light dark;
   --bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#17181a,#e9eaec);
   --muted:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d6d8dc,#2e3136);--accent:#ff4f00;
-  --series-1:light-dark(#257de0,#338ced);--track:light-dark(#eef0f3,#26292d);
+  --series-1:light-dark(#257de0,#338ced);--track:light-dark(#eef0f3,#26292d);--sub:light-dark(#f6f7f8,#232529);
   --ok:light-dark(#006c10,#3fcf55);--ok-dot:#0aac23;--err:light-dark(#b3282a,#f07a7b);--err-dot:#dc3c3d;
-  --warn:light-dark(#7a5000,#fbb315);--warn-dot:#fbb315}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  --warn:light-dark(#7a5000,#fbb315);--warn-dot:#fbb315;--link:light-dark(#1f69bf,#6aaef5)}
 *{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:1320px;margin:0 auto}
-header.band{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:8px}
-h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;text-wrap:balance;font-weight:650}
-h2{font-size:17px;margin:0 0 12px;font-weight:650}
-.meta{color:var(--muted);font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.band{padding:clamp(14px,2.4vw,28px) max(4vw,14px);max-width:1320px;margin:0 auto}
+header.band{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:4px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;text-wrap:balance;font-weight:650}
+h2{font-size:18px;margin:0;font-weight:650}
+h3{font-size:14px;margin:0 0 8px;font-weight:600;color:var(--muted)}
+a{color:var(--link)}
+.meta{color:var(--muted);font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .meta .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
-button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
-button{cursor:pointer;font-weight:600}button.small{min-height:32px;font-size:13px;padding:4px 10px}
+nav.jump{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.jump .band{display:flex;gap:4px;overflow-x:auto;padding-block:8px}
+nav.jump a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+nav.jump a:hover{background:var(--card)}
+nav.jump a .n{color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px 12px}
+button{cursor:pointer;font-weight:600}button.small{min-height:30px;font-size:13px;padding:3px 10px}
+button.link{border:0;background:none;color:var(--link);padding:0 4px;min-height:0;font-weight:500;font-size:13px}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #banner:empty{display:none}
 .msg{border-radius:10px;padding:10px 14px;margin:0 0 8px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .msg.warn{border-color:var(--warn-dot)}.msg.error{border-color:var(--err-dot)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
-.tile,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+section.sec{scroll-margin-top:56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.sec-head{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.src{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.src a{display:inline-flex;gap:4px;align-items:center;text-decoration:none}.src a:hover{text-decoration:underline}
+.src svg{width:13px;height:13px;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile.sub-tile{background:var(--sub);border:0}
+.tile.hot{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
 .tile .lab{color:var(--muted);font-size:13px}
-.tile .val{font-size:clamp(24px,3vw,32px);font-weight:600;line-height:1.15;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tile .val{font-size:clamp(24px,3vw,32px);font-weight:600;line-height:1.15;margin:2px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tile .val.txt{font-size:18px;line-height:1.3;margin:6px 0 4px}
 .tile .sub{font-size:13px;color:var(--muted)}
-.grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
-@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.stack-v>*+*{margin-top:16px}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.delta-up{color:var(--ok)}.delta-down{color:var(--err)}
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:6px}
+.glance>.g{background:var(--sub);border-radius:10px;padding:12px 14px}
+.glance>.g.wide{grid-column:1/-1}
+.glance.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:700px){.glance.c2{grid-template-columns:minmax(0,1fr)}}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+details.detail{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details.detail>summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;display:flex;gap:8px;align-items:center;padding:4px 0}
+details.detail>summary::-webkit-details-marker{display:none}
+details.detail>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.detail[open]>summary::before{transform:rotate(45deg)}
+details.detail>summary .n{color:var(--muted);font-weight:400}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.filters input[type=search]{flex:1 1 220px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px}
+.chip button{min-height:0;border:0;background:none;padding:0 6px;font-size:15px;line-height:1}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;color:var(--muted);font-weight:500;font-size:13px;border-bottom:1px solid var(--line);padding:6px 8px}
+th{text-align:left;color:var(--muted);font-weight:500;font-size:13px;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
 td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
 td.num{text-align:right;font-variant-numeric:tabular-nums}td.t{white-space:nowrap;color:var(--muted)}
-.empty{color:var(--muted);font-size:14px;padding:8px 0}
+td.links{white-space:nowrap}
+.mono{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.more{margin-top:8px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
-.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn-dot)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn-dot);flex:none}
 .pill.s-ok{color:var(--ok)}.pill.s-ok::before{background:var(--ok-dot)}
 .pill.s-err{color:var(--err)}.pill.s-err::before{background:var(--err-dot);border-radius:2px}
 .pill.s-warn{color:var(--warn)}
-a.ext{color:var(--series-1);display:inline-flex;padding:4px}a.ext svg{width:16px;height:16px}
-.group+.group{margin-top:14px}.group h3{font-size:14px;margin:0 0 6px;display:flex;gap:8px;align-items:center}
-.group h3 .n{color:var(--muted);font-weight:400}
-.item{border-top:1px solid var(--line);padding:8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
-.item .req{white-space:pre-wrap;overflow-wrap:anywhere}.item .sm{font-size:13px;color:var(--muted)}
-.item .acts{display:flex;gap:6px;align-items:start}
-form.inbox{display:grid;gap:8px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.pill.s-idle{color:var(--muted)}.pill.s-idle::before{background:var(--muted)}
+a.ext{color:var(--link);display:inline-flex;padding:3px;border-radius:6px}a.ext:hover{background:var(--sub)}a.ext svg{width:16px;height:16px}
+/* inbox / decision items: the text column always takes the room; links and actions sit under it */
+.group+.group{margin-top:10px}
+.group>summary,.group>h3{font-size:14px;margin:0 0 4px;display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600;color:var(--ink)}
+.group>summary .n,.group>h3 .n{color:var(--muted);font-weight:400}
+.item{border-top:1px solid var(--line);padding:8px 0}
+.item .req{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+.item .req.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.item .foot{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;font-size:13px;color:var(--muted);margin-top:3px}
+.item .foot .note{overflow-wrap:anywhere}
+form.inbox{display:grid;gap:8px;margin-top:6px}
 form.inbox .row{display:flex;flex-wrap:wrap;gap:8px}form.inbox .row>*{flex:1 1 160px}
 label{font-size:13px;color:var(--muted);display:grid;gap:4px}
 .status-line{font-size:13px;color:var(--muted);min-height:1.5em}
-.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
-.bars{display:grid;gap:6px}
-.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:13px}
+/* charts */
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:13px;border-radius:6px;padding:1px 2px}
+.bar.click{cursor:pointer}.bar.click:hover{background:var(--card)}
+.bar.sel{background:var(--card);box-shadow:inset 0 0 0 1px var(--accent)}
 .bar .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .v{text-align:right;font-variant-numeric:tabular-nums}
-.bar .tr{height:14px;position:relative}.bar .f{position:absolute;inset:0 auto 0 0;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}
-.bar:hover .f{filter:brightness(1.15)}
-pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted)}.stack td:empty{display:none}}
+.bar .tr{height:12px;position:relative}.bar .f{position:absolute;inset:0 auto 0 0;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}
+.bar .f.s-ok{background:var(--ok-dot)}.bar .f.s-err{background:var(--err-dot)}.bar .f.s-warn{background:var(--warn-dot)}.bar .f.s-idle{background:var(--muted)}
+.bar:hover .f{filter:brightness(1.12)}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;height:130px;align-items:end;border-bottom:1px solid var(--line)}
+.col{display:flex;flex-direction:column-reverse;gap:2px;height:100%;justify-content:flex-start;cursor:default;border-radius:4px 4px 0 0}
+.col:hover{background:var(--card)}
+.col .seg{border-radius:0;min-height:2px}.col .seg:last-child{border-radius:4px 4px 0 0}
+.seg.ok{background:var(--ok-dot)}.seg.partial{background:var(--warn-dot)}.seg.error{background:var(--err-dot)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend span{display:inline-flex;gap:6px;align-items:center}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.headline{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+.headline b{font-size:22px;font-variant-numeric:tabular-nums}.headline span{color:var(--muted);font-size:13px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 2.5em}}
+/* phones: keep the header on one row, two tiles per row, prefix-free bar labels, bigger touch targets */
+@media(max-width:600px){header.band{flex-wrap:nowrap;align-items:start}header.band>div{flex:1}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bar .k .pf{display:none}}
+@media(pointer:coarse){a.ext{padding:10px;margin:-7px -3px}nav.jump a{padding:10px 12px}button.small{min-height:40px;padding-inline:14px}.src a{padding-block:8px;margin-block:-8px}details>summary{min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.bar .f{transition:width .3s ease}}
+dialog#dlg{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 32px)}
+dialog#dlg::backdrop{background:rgba(10,12,14,.45)}
+.dlg-head{display:flex;gap:12px;align-items:start;justify-content:space-between;padding:16px 18px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.dlg-head h2{font-size:17px}
+.dlg-body{padding:14px 18px 18px;display:grid;gap:14px}
+.dlg-body .req{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:4px 12px;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts a.btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600;color:var(--ink)}
+.acts a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.rel{border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.rel .mono{display:block}
+textarea.prompt{width:100%;min-height:120px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--sub)}
+@media(forced-colors:active){.seg,.bar .f{forced-color-adjust:none;border:1px solid CanvasText}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="band">
   <div><h1 id="title">Assistant dashboard</h1>
-    <div class="meta"><span class="dot" aria-hidden="true"></span><span id="source"></span><span id="fresh">Loading…</span></div></div>
+    <div class="meta"><span class="dot" aria-hidden="true"></span><span id="source"></span><span id="fresh">Loading…</span><span id="repo-meta"></span></div></div>
   <button id="refresh" type="button">Refresh</button>
 </header>
-<div class="band" style="padding-top:8px;padding-bottom:0"><div id="banner" role="status"></div></div>
-<section class="band" style="padding-top:12px" aria-label="Status"><div class="tiles" id="tiles"></div></section>
-<section class="band" style="padding-top:0"><div class="card">
-  <h2>Recent runs</h2>
-  <div class="filters">
-    <select id="f-skill" aria-label="Filter by skill"></select>
-    <select id="f-trigger" aria-label="Filter by trigger"></select>
-    <select id="f-status" aria-label="Filter by status"></select>
+<nav class="jump" aria-label="Sections"><div class="band" id="jump"></div></nav>
+<div class="band" style="padding-bottom:0"><div id="banner" role="status"></div></div>
+
+<section class="band sec" id="overview" aria-label="Overview">
+  <div class="tiles" id="tiles"></div>
+  <div class="card" style="margin-top:14px" id="needs-card">
+    <div class="sec-head"><h2>Needs you <span style="font-weight:400;font-size:13px;color:var(--muted)">· Details opens the item, its runs and its session</span></h2><button class="link" type="button" data-go="inbox">Open the inbox ↓</button></div>
+    <div id="needs"></div>
   </div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Skill</th><th>Trigger</th><th>Status</th><th>Summary</th><th>Link</th></tr></thead><tbody id="log-body"></tbody></table></div>
-</div></section>
-<section class="band grid2" style="padding-top:0">
-  <div class="card"><h2>Inbox</h2><div id="inbox"></div>
-    <form class="inbox" id="inbox-form" novalidate>
-      <label>New request<textarea id="in-request" rows="3" required></textarea></label>
-      <div class="row">
-        <label>Target skill<select id="in-skill"></select></label>
-        <label>Priority<select id="in-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
-      </div>
-      <div class="row"><button type="submit" id="in-send">Add to inbox</button></div>
-      <div class="status-line" id="in-status" aria-live="polite"></div>
-    </form>
-  </div>
-  <div class="card"><h2>Recent decisions</h2><div id="decisions"></div></div>
 </section>
-<section class="band" style="padding-top:0"><div class="card">
-  <h2>Skills</h2>
-  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Kind</th><th>Role</th><th>Function</th><th>Model</th><th>Effort</th><th>Dashboard</th><th>Last run</th><th>Status</th></tr></thead><tbody id="skills-body"></tbody></table></div>
+
+<section class="band sec" id="runs" style="padding-top:0"><div class="card">
+  <div class="sec-head"><h2>Runs</h2><div class="src" id="runs-src"></div></div>
+  <div class="glance c2">
+    <div class="g wide"><h3 id="runs-daily-h">Runs per day, last 30 days</h3><div id="runs-daily"></div></div>
+    <div class="g"><h3>By skill, last 30 days <span style="font-weight:400">(click to filter)</span></h3><div id="runs-by-skill"></div></div>
+    <div class="g"><h3>By trigger and status, last 30 days</h3><div id="runs-by-trigger"></div></div>
+  </div>
+  <details class="detail" id="runs-detail"><summary>Run log <span class="n" id="runs-count"></span></summary>
+    <div class="filters">
+      <input type="search" id="f-q" placeholder="Search summary or task id" aria-label="Search runs">
+      <select id="f-skill" aria-label="Filter by skill"></select>
+      <select id="f-trigger" aria-label="Filter by trigger"></select>
+      <select id="f-status" aria-label="Filter by status"></select>
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Skill</th><th>Status</th><th>Summary</th><th>Output</th><th>Source</th></tr></thead><tbody id="log-body"></tbody></table></div>
+    <div class="more" id="log-more"></div>
+  </details>
 </div></section>
-<section class="band" style="padding-top:0"><div class="card">
-  <h2>Agents</h2>
-  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Skill</th><th>Mode</th><th>Trigger</th><th>Runner</th><th>Status</th><th>Runs 30d</th><th>Waiting on you</th><th>Flag</th><th>Last run</th></tr></thead><tbody id="agents-body"></tbody></table></div>
+
+<section class="band sec two" id="inbox" style="padding-top:0">
+  <div class="card">
+    <div class="sec-head"><h2>Inbox</h2><div class="src" id="inbox-src"></div></div>
+    <div class="glance">
+      <div class="g"><h3>By status</h3><div id="inbox-by-status"></div></div>
+      <div class="g"><h3>Not done, by target skill</h3><div id="inbox-by-skill"></div></div>
+    </div>
+    <details class="detail"><summary>Items <span class="n" id="inbox-count"></span></summary>
+      <div class="filters"><input type="search" id="in-q" placeholder="Search requests" aria-label="Search inbox"></div>
+      <div id="inbox-list"></div>
+    </details>
+    <details class="detail"><summary>Add a request</summary>
+      <form class="inbox" id="inbox-form" novalidate>
+        <label>New request<textarea id="in-request" rows="3" required></textarea></label>
+        <div class="row">
+          <label>Target skill<select id="in-skill"></select></label>
+          <label>Priority<select id="in-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+        </div>
+        <div class="row"><button type="submit" id="in-send">Add to inbox</button></div>
+        <div class="status-line" id="in-status" aria-live="polite"></div>
+      </form>
+    </details>
+  </div>
+  <div class="card" id="decisions">
+    <div class="sec-head"><h2>Decisions</h2><div class="src" id="dec-src"></div></div>
+    <div class="glance"><div class="g"><div id="dec-head"></div><div id="dec-by-skill"></div></div></div>
+    <details class="detail"><summary>Decisions <span class="n" id="dec-count"></span></summary>
+      <div class="filters"><input type="search" id="dec-q" placeholder="Search decisions" aria-label="Search decisions"></div>
+      <div id="dec-list"></div>
+    </details>
+  </div>
+</section>
+
+<div id="panels-root"></div>
+
+<section class="band sec" id="skills" style="padding-top:0"><div class="card">
+  <div class="sec-head"><h2>Skills</h2><div class="src" id="skills-src"></div></div>
+  <div class="glance">
+    <div class="g"><div id="skills-head"></div><div id="skills-by-role"></div></div>
+    <div class="g"><h3>Quiet skills (no run in 30 days)</h3><div id="skills-quiet"></div></div>
+  </div>
+  <details class="detail"><summary>All skills <span class="n" id="skills-count"></span></summary>
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Kind</th><th>Model</th><th>Effort</th><th>Runs 30d</th><th>Last run</th><th>Status</th><th>Source</th></tr></thead><tbody id="skills-body"></tbody></table></div>
+  </details>
 </div></section>
-<section class="band panels" style="padding-top:0" id="panels-root" aria-label="Additional panels"></section>
+
+<section class="band sec" id="agents" style="padding-top:0"><div class="card">
+  <div class="sec-head"><h2>Agents</h2><div class="src" id="agents-src"></div></div>
+  <div class="tiles" id="agents-tiles"></div>
+  <details class="detail"><summary>All agents <span class="n" id="agents-count"></span></summary>
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Skill</th><th>Mode</th><th>Trigger</th><th>Runner</th><th>Status</th><th>OK / runs 30d</th><th>Waiting on you</th><th>Flag</th><th>Last run</th><th>Source</th></tr></thead><tbody id="agents-body"></tbody></table></div>
+  </details>
+</div></section>
+
+<dialog id="dlg" aria-labelledby="dlg-title"><div class="dlg-head"><h2 id="dlg-title"></h2><button type="button" class="small" id="dlg-close" aria-label="Close">Close</button></div><div class="dlg-body" id="dlg-body"></div></dialog>
 
 <template id="ext-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5"/></svg></template>
+<template id="file-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9a.5.5 0 0 1-.5.5h-8.5A.5.5 0 0 1 3.5 14V2a.5.5 0 0 1 .5-.5Z"/><path d="M9.5 1.5V5H13M5.5 8h5M5.5 10.5h5"/></svg></template>
+<template id="hist-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 4 4"/></svg></template>
+<template id="sheet-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 6h12M2 10h12M6 2v12"/></svg></template>
 
 <!-- Extra panels. Filled from dashboard/panels.yaml by sync-mirror / manage-skill (JSON; write each < as <).
-     Entry: {id, title, source: "log"|"entity:<name>"|"sheet:<tab>", fields: [..], aggregation: "count_by:<field>"|"latest"|"list", order, sheetId?, tab?, limit?} -->
+     Entry: {id, title, source: "log"|"entity:<name>"|"sheet:<tab>", fields: [..], aggregation: "count_by:<field>"|"latest"|"list",
+             order, sheetId?, tab?, limit?, skill?, section?, links?: [url fields], task_field?, search?} -->
 <script id="panels" type="application/json">[]</script>
 
 <!-- Capability declaration for this page, applied with the artifacts MCP tool declare_capabilities
      (it is NOT read by the runtime from here; setup-assistant copies the entry matching data_source).
      "server" must equal CONFIG.sheetsServer, the Google Sheets connector's display name. -->
 <script id="capabilities" type="application/json">
-{"sheet":{"mcp":{"servers":[{"server":"Google Sheets","tools":["get_values","append_values"]}]}},
+{"sheet":{"mcp":{"servers":[{"server":"Google Sheets","tools":["get_values","append_values","update_values"]}]}},
  "db":{"db":{},"user":{}}}
 </script>
 
@@ -140,6 +267,9 @@ const CONFIG = {
   dataSource: "{{data_source}}",      // "sheet" | "db"
   refreshSeconds: 120,
   sheetsServer: "{{sheets_connector_name}}", // connector display name (config sheets.connector_name); must match the capability declaration
+  repoUrl: "{{repo_url}}",            // https URL of the assistant repository (git remote origin); placeholder -> no repo links
+  repoBranch: "{{repo_branch}}",      // git.ops_branch: where ops/ mirror files live
+  routingSkills: ["main-assistant"],  // left out of "by skill" charts: they wrap the delegated runs
 };
 const TABS = ["log", "decisions", "inbox", "system", "skills", "agents"];
 const OPTIONAL_TABS = ["agents"];   // absent until the first /sync-mirror after upgrading; never blocks the rest of the page
@@ -153,53 +283,270 @@ const HEADERS = {
   agents: ["name","skill","mode","trigger","runner","status","plan","last_run","runs_30d","ok_30d","review_open","flag"],
 };
 const INBOX_STATUSES = ["open","in_progress","manual","candidate","done"];
+const INBOX_OPEN = ["open","in_progress","manual"];   // what "needs you" counts
 const placeholder = v => /^\{\{.*\}\}$/.test(String(v));
+const DAY = 86400000;
 
 // ---------------------------------------------------------------- small helpers (all text via textContent)
 const $ = id => document.getElementById(id);
+const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
 function el(tag, props, kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null) continue;
     if (k === "text") n.textContent = String(v);
     else if (k === "class") n.className = v;
+    else if (k === "style") n.style.cssText = v;
     else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, String(v));
   }
-  for (const c of [].concat(kids ?? [])) if (c != null) n.append(c);
+  for (const c of [].concat(kids ?? [])) if (c != null && c !== false) n.append(c);
   return n;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const tsOf = r => { const t = Date.parse(r.ts || r.date || r.last_run || ""); return isNaN(t) ? -Infinity : t; };
+const TS_KEYS = ["ts", "date", "updated_at", "received_at", "created_at", "last_run"];
+const tsOf = r => { for (const k of TS_KEYS) { const t = Date.parse(r[k] || ""); if (!isNaN(t)) return t; } return -Infinity; };
 const newestFirst = rows => [...rows].sort((a, b) => tsOf(b) - tsOf(a));
 const isTrue = v => /^(true|1|yes)$/i.test(String(v ?? "").trim());
+const lc = s => String(s ?? "").toLowerCase();
 function fmtTs(s) {
   const t = Date.parse(s || "");
   if (isNaN(t)) return s || "";
   const opts = /T/.test(s) ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
   return new Date(t).toLocaleString(undefined, opts);
 }
+function ago(t) {
+  if (!isFinite(t)) return "never";
+  const d = (Date.now() - t) / DAY;
+  if (d < 1 / 24) return "just now";
+  if (d < 1) return Math.round(d * 24) + " h ago";
+  if (d < 45) return Math.round(d) + " d ago";
+  return Math.round(d / 30) + " mo ago";
+}
 function statusClass(s) {
-  s = String(s || "").toLowerCase();
-  if (["ok", "done", "active"].includes(s)) return "s-ok";
-  if (s === "error" || s === "failing") return "s-err";
+  s = lc(s);
+  if (["ok", "done", "active", "deployed", "fixed"].includes(s)) return "s-ok";
+  if (["error", "failing", "blocked", "show-stopper", "revoked"].includes(s)) return "s-err";
+  if (["retired", "paused", "wont_do", "candidate", "draft"].includes(s)) return "s-idle";
   return "s-warn";
 }
 const pill = s => el("span", { class: "pill " + statusClass(s), text: s || "—" });
-function linkIcon(url, label) {
+const icon = id => $(id).content.cloneNode(true);
+// Bar label: the skill prefix is hidden on phones (CSS .pf), the full name stays in the title.
+function barKey(k) {
+  const pf = CONFIG.prefix + "-";
+  return String(k).startsWith(pf) && String(k).length > pf.length ? [el("span", { class: "pf", text: pf }), String(k).slice(pf.length)] : [String(k)];
+}
+function linkIcon(url, label, iconId = "ext-icon") {
   url = String(url || "").trim();
-  if (!/^https:\/\//i.test(url)) return url ? el("span", { class: "sm", text: url }) : "";
-  const a = el("a", { class: "ext", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": label || "Open link", title: url });
-  a.append($("ext-icon").content.cloneNode(true));
+  if (!/^https:\/\//i.test(url)) return null;
+  const a = el("a", { class: "ext", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": label || "Open link", title: (label ? label + ": " : "") + url });
+  a.append(icon(iconId));
   return a;
 }
-function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+// A link field may hold a URL, text with URLs inside, or only text: show the text, link every URL.
+function richText(s) {
+  const out = [], re = /https:\/\/[^\s)<>"']+|(?<![\w/.-])(?:ops|data|agents|dashboard|tasks|\.claude)\/[\w./@+-]*[\w/]/gi; let i = 0, m; s = String(s || "");
+  while ((m = re.exec(s))) {
+    if (m.index > i) out.push(s.slice(i, m.index));
+    const url = /^https:/i.test(m[0]) ? m[0] : (/\/$|\/[^./]+$/.test(m[0]) && !/\.[a-z]{1,5}$/i.test(m[0]) ? repoTree(m[0].replace(/\/$/, "")) : repoFile(m[0]));
+    out.push(url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: /^https:/i.test(m[0]) ? shortUrl(m[0]) : m[0], title: url }) : m[0]);
+    i = m.index + m[0].length;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
+function shortUrl(u) {
+  try {
+    const x = new URL(u);
+    if (x.hostname === "github.com") { const p = x.pathname.split("/").filter(Boolean); if (p[2] === "pull" || p[2] === "issues") return `${p[1]}#${p[3]}`; return p.slice(1).join("/") || x.hostname; }
+    if (x.hostname.startsWith("docs.google.com")) return "Google " + (x.pathname.split("/")[1] || "doc");
+    if (x.hostname === "claude.ai") return "artifact";
+    return x.hostname.replace(/^www\./, "");
+  } catch { return u; }
+}
+function weekStart(offsetWeeks = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * offsetWeeks); return d.getTime(); }
 function withTimeout(p, ms) { return Promise.race([p, sleep(ms).then(() => { throw { code: "timeout", message: "No answer after " + ms / 1000 + " s" }; })]); }
 // Capability namespaces resolve later than the first script run; wait briefly for window.claude.
 async function use(name) {
   for (let i = 0; i < 20 && !(window.claude && window.claude.use); i++) await sleep(250);
   if (!(window.claude && window.claude.use)) return null;
   try { return await window.claude.use(name); } catch { return null; }
+}
+// Summaries end with a short JSON object (log protocol); show the prose, keep the JSON in the tooltip.
+function splitSummary(s) {
+  s = String(s || "");
+  const m = s.match(/^([\s\S]*?)\s*(\{[\s\S]*\})\s*$/);
+  return m && m[1] ? { text: m[1], json: m[2] } : { text: s, json: "" };
+}
+
+// ---------------------------------------------------------------- sources: where each row lives
+const hasRepo = () => CONFIG.repoUrl && !placeholder(CONFIG.repoUrl);
+const branch = () => (CONFIG.repoBranch && !placeholder(CONFIG.repoBranch) ? CONFIG.repoBranch : "main");
+const repoFile = path => hasRepo() ? `${CONFIG.repoUrl.replace(/\/$/, "")}/blob/${encodeURIComponent(branch())}/${path}` : null;
+const repoTree = path => hasRepo() ? `${CONFIG.repoUrl.replace(/\/$/, "")}/tree/${encodeURIComponent(branch())}/${path}` : null;
+const repoHistory = path => hasRepo() ? `${CONFIG.repoUrl.replace(/\/$/, "")}/commits/${encodeURIComponent(branch())}/${path}` : null;
+const repoSearch = q => hasRepo() ? `${CONFIG.repoUrl.replace(/\/$/, "")}/search?type=code&q=${encodeURIComponent('"' + q + '"')}` : null;
+const sheetUrl = id => id && !placeholder(id) ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit` : null;
+const logFile = r => { const t = tsOf(r); return isFinite(t) ? `ops/log/${new Date(t).toISOString().slice(0, 7)}.jsonl` : "ops/log/"; };
+const skillFile = name => `.claude/skills/${name}/SKILL.md`;
+// One source line per section: the Sheet tab and the repo mirror file, with its git history.
+function sourceLine(box, parts) {
+  box.replaceChildren(el("span", { text: "Source:" }));
+  for (const p of parts) {
+    if (!p.href) { box.append(el("span", { class: "mono", text: p.label })); continue; }
+    const a = el("a", { href: p.href, target: "_blank", rel: "noopener noreferrer", title: p.title || p.href });
+    a.append(icon(p.icon || "file-icon"), p.label);
+    box.append(a);
+  }
+}
+function rowSource(file, searchKey, fileLabel) {
+  return el("span", {}, [
+    linkIcon(repoFile(file), fileLabel || file, "file-icon"),
+    searchKey ? linkIcon(repoSearch(searchKey), `Find "${searchKey}" in the repository`, "hist-icon") : null,
+  ]);
+}
+
+// ---------------------------------------------------------------- sessions and run links
+// close-run writes {"session": "<https://claude.ai/code/session_...>" | "local:<id>"} in the summary JSON tail.
+function summaryJson(r) { try { return JSON.parse(splitSummary(r.summary).json || "{}") || {}; } catch { return {}; } }
+const sessionOf = r => String(summaryJson(r).session || "");
+const TASK_RE = /[a-z0-9]+(?:-[a-z0-9]+)*-20\d{6}-\d{4}(?:-[a-z0-9]+)*/g;
+const logById = () => { const m = new Map(); for (const r of rows("log")) if (r.task_id) m.set(r.task_id, r); return m; };
+// Runs an inbox item names (task ids in its text or result), then runs close to its time as a weaker hint.
+function relatedRuns(item) {
+  const byId = logById(), text = `${item.request || ""} ${item.result_link || ""}`;
+  const linked = [...new Set(text.match(TASK_RE) || [])].map(id => byId.get(id)).filter(Boolean);
+  const t = tsOf(item), seen = new Set(linked.map(r => r.task_id));
+  const near = !isFinite(t) || linked.length ? [] : newestFirst(rows("log")).filter(r => !seen.has(r.task_id) && Math.abs(tsOf(r) - t) <= 20 * 60000
+    && (r.skill === item.target_skill || CONFIG.routingSkills.includes(r.skill) || !item.target_skill)).slice(0, 3);
+  return { linked, near };
+}
+const commitSearch = q => hasRepo() ? `${CONFIG.repoUrl.replace(/\/$/, "")}/search?type=commits&q=${encodeURIComponent('"' + q + '"')}` : null;
+function sessionActions(runs) {
+  const out = [], done = new Set();
+  for (const r of runs) {
+    const s = sessionOf(r); if (!s || done.has(s)) continue; done.add(s);
+    if (/^https:\/\//.test(s)) out.push(el("a", { class: "btn primary", href: s, target: "_blank", rel: "noopener noreferrer", text: "Open origin session", title: s }));
+    else if (/^local:/.test(s)) out.push(copyBtn(`claude --resume ${s.slice(6)}`, "Copy resume command (local session)"));
+  }
+  return out;
+}
+function copyBtn(text, label, cls = "small") {
+  return el("button", { type: "button", class: cls, text: label, onclick: async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch { b.textContent = "Copy blocked: select the text"; }
+    setTimeout(() => { b.textContent = label; }, 2500);
+  } });
+}
+function runLine(r, hint) {
+  const s = splitSummary(r.summary), sess = sessionOf(r);
+  return el("div", { class: "rel" }, [
+    el("div", {}, [pill(r.status), " ", el("b", { text: r.skill }), " · ", el("span", { class: "t", text: fmtTs(r.ts) }), hint ? el("span", { class: "mono", text: hint }) : null]),
+    el("div", { text: s.text }),
+    el("span", { class: "mono", text: r.task_id }),
+    el("div", { class: "acts" }, [
+      /^https:\/\//.test(sess) ? el("a", { href: sess, target: "_blank", rel: "noopener noreferrer", text: "Session" }) : (/^local:/.test(sess) ? copyBtn(`claude --resume ${sess.slice(6)}`, "Copy resume command") : null),
+      r.link ? el("span", {}, ["Output: ", ...richText(r.link)]) : null,
+      linkIcon(repoFile(logFile(r)), "Mirror: " + logFile(r), "file-icon"),
+      !sess ? el("a", { href: commitSearch(r.task_id), target: "_blank", rel: "noopener noreferrer", text: "Find session in commits", title: "Commits of this run carry a Claude-Session link" }) : null,
+    ]),
+  ]);
+}
+const NEW_SESSION_URL = "https://claude.ai/code";
+function continuePrompt(item, runs) {
+  const ready = item.status === "manual" ? (promptOf(item.request) || (/^\/\S/.test(String(item.result_link || "").trim()) ? String(item.result_link).trim() : "")) : "";
+  if (ready) return ready;
+  const lines = [
+    `Continue inbox item ${item.ts} (status ${item.status}, target ${item.target_skill || "unassigned"}).`,
+    `Request: ${String(item.request || "").trim()}`,
+  ];
+  if (item.result_link) lines.push(`Previous result: ${item.result_link}`);
+  if (runs.length) lines.push(`Related runs: ${runs.map(r => r.task_id).join(", ")} (see ops/log/).`);
+  lines.push("Source: ops/inbox.jsonl and the central Sheet inbox tab. When done, set this inbox row's status and result_link.");
+  return lines.join("\n");
+}
+function openDialog(title, kids) {
+  $("dlg-title").textContent = title;
+  fill($("dlg-body"), ...kids);
+  const d = $("dlg"); if (!d.open) d.showModal();
+  $("dlg-body").scrollTop = 0;
+}
+function kv(pairs) {
+  return el("dl", { class: "kv" }, pairs.filter(([, v]) => v != null && v !== "").flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, v)]));
+}
+function openInboxItem(item, note = "") {
+  const { linked, near } = relatedRuns(item);
+  const runs = [...linked, ...near];
+  const prompt = continuePrompt(item, linked);
+  const status = el("div", { class: "status-line", "aria-live": "polite", text: note });
+  const statusBtns = !adapter.updatable ? [el("span", { class: "mono", text: CONFIG.dataSource === "db" ? "Status changes need the Sheet data source." : "Status changes need the update_values tool for this page." })]
+    : [["open", "Reopen"], ["in_progress", "In progress"], ["done", "Mark done"]].filter(([v]) => v !== item.status).map(([v, l]) =>
+      el("button", { type: "button", class: "small", text: l, onclick: async e => {
+        const bs = e.currentTarget.parentNode.querySelectorAll("button"); bs.forEach(b => b.disabled = true);
+        status.textContent = "Saving…";
+        try {
+          await adapter.updateField("inbox", item._row, "status", v, { ts: item.ts, request: item.request }, state.headers.inbox);
+          const msg = `Status set to ${v}. The next /sync-mirror copies it to ops/inbox.jsonl.`;
+          status.textContent = msg;
+          await refresh(true);
+          const fresh = rows("inbox").find(x => x.ts === item.ts && x.request === item.request);
+          if (fresh) openInboxItem(fresh, msg);
+        } catch (err) {
+          status.textContent = err && err.message && (err.code === "moved" || err.code === "no_row") ? err.message : "Could not change the status: " + mcpMessage(err, CONFIG.sheetsServer);
+          bs.forEach(b => b.disabled = false);
+        }
+      } }));
+  openDialog(item.status === "manual" ? "Needs your approval" : "Inbox item", [
+    el("div", {}, [pill(item.status), " ", el("span", { class: "t", text: fmtTs(item.ts) + " · " + (item.source || "") })]),
+    el("div", { class: "req", text: item.request }),
+    kv([["Target skill", item.target_skill || "unassigned"], ["Result", item.result_link ? el("span", {}, richText(item.result_link)) : ""],
+      ["Source", el("span", { class: "acts" }, [linkIcon(repoFile("ops/inbox.jsonl"), "Mirror: ops/inbox.jsonl", "file-icon"), linkIcon(sheetUrl(CONFIG.spreadsheetId), "Central Sheet, tab inbox", "sheet-icon"), linkIcon(repoSearch(item.ts), "Find this item in the repository", "hist-icon")])]]),
+    el("div", {}, [el("h3", { text: "Continue the work" }), el("div", { class: "acts" }, [
+      ...sessionActions(linked),
+      copyBtn(prompt, item.status === "manual" ? "Copy ready prompt" : "Copy continue prompt", ""),
+      el("a", { class: "btn", href: NEW_SESSION_URL, target: "_blank", rel: "noopener noreferrer", text: "New session" }),
+    ]), el("textarea", { class: "prompt", readonly: "", "aria-label": "Prompt to paste in a session", text: prompt })]),
+    el("div", {}, [el("h3", { text: "Status" }), el("div", { class: "acts" }, statusBtns), status]),
+    el("div", {}, [el("h3", { text: runs.length ? "Runs behind this item" : "Runs behind this item: none found" }),
+      ...linked.map(r => runLine(r)), ...near.map(r => runLine(r, "close in time, may be unrelated"))]),
+  ]);
+}
+function openRun(r) {
+  const s = splitSummary(r.summary), j = summaryJson(r);
+  const inbox = rows("inbox").filter(i => `${i.request} ${i.result_link}`.includes(r.task_id));
+  const decisions = rows("decisions").filter(d => d.skill === r.skill && Math.abs(tsOf(d) - tsOf(r)) < 2 * DAY);
+  const extra = Object.entries(j).filter(([k]) => k !== "session").map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
+  openDialog("Run", [
+    el("div", {}, [pill(r.status), " ", el("b", { text: r.skill }), " · ", el("span", { class: "t", text: fmtTs(r.ts) })]),
+    el("div", { class: "req", text: s.text }),
+    kv([["Task id", el("span", { class: "mono", text: r.task_id })], ["Trigger", r.trigger], ["Model", [r.model, r.effort].filter(Boolean).join(" · ")],
+      ["Output", r.link ? el("span", {}, richText(r.link)) : ""], ["Details", extra], ["Pending sync", isTrue(r.pending_sync) ? "yes, only in the repo mirror" : ""],
+      ["Source", el("span", { class: "acts" }, [linkIcon(repoFile(logFile(r)), "Mirror: " + logFile(r), "file-icon"), linkIcon(repoSearch(r.task_id), "Find this run in the repository", "hist-icon"), linkIcon(repoFile(skillFile(r.skill)), "Skill: " + skillFile(r.skill), "ext-icon")])]]),
+    el("div", {}, [el("h3", { text: "Continue the work" }), el("div", { class: "acts" }, [
+      ...sessionActions([r]),
+      !sessionOf(r) && hasRepo() ? el("a", { class: "btn", href: commitSearch(r.task_id), target: "_blank", rel: "noopener noreferrer", text: "Find session in commits" }) : null,
+      copyBtn(`Continue the work of run ${r.task_id} (${r.skill}, ${r.status}): ${s.text}${r.link ? "\nOutput: " + r.link : ""}\nSee its line in ${logFile(r)}.`, "Copy continue prompt", ""),
+      el("a", { class: "btn", href: NEW_SESSION_URL, target: "_blank", rel: "noopener noreferrer", text: "New session" }),
+    ])]),
+    inbox.length ? el("div", {}, [el("h3", { text: "Inbox items from this run" }), ...inbox.map(i => inboxItem(i, { compact: true }))]) : null,
+    decisions.length ? el("div", {}, [el("h3", { text: "Decisions recorded around this run" }), ...decisions.map(d => el("div", { class: "rel", text: d.decision }))]) : null,
+  ]);
+}
+function openRow(title, r, fields, sourceKids) {
+  const run = Object.keys(r).filter(k => /task_id$/.test(k)).map(k => logById().get(r[k])).find(Boolean);
+  const label = r.title || r.name || r[fields[0]] || "";
+  const prompt = `Continue ${title.toLowerCase()} item ${label}:\n` + fields.map(f => `${f}: ${r[f] ?? ""}`).join("\n") + (run ? `\nLast run: ${run.task_id} (see ${logFile(run)}).` : "");
+  openDialog(label ? `${title}: ${label}` : title, [
+    kv(Object.keys(r).map(k => [k.replace(/_/g, " "), /^https:\/\//i.test(r[k]) ? el("span", {}, richText(r[k])) : /task_id$/.test(k) && r[k] ? el("span", { class: "mono", text: r[k] }) : r[k]])),
+    el("div", { class: "acts" }, sourceKids),
+    el("div", {}, [el("h3", { text: "Continue the work" }), el("div", { class: "acts" }, [
+      ...(run ? sessionActions([run]) : []),
+      copyBtn(prompt, "Copy continue prompt", ""),
+      el("a", { class: "btn", href: NEW_SESSION_URL, target: "_blank", rel: "noopener noreferrer", text: "New session" }),
+    ])]),
+  ]);
 }
 
 // ================================================================ DATA ACCESS LAYER
@@ -216,6 +563,10 @@ function toObjects(values) {
   const rows = values.slice(1)
     .filter(r => Array.isArray(r) && r.some(c => c !== "" && c != null))
     .map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] == null ? "" : String(r[i])])));
+  // Sheet row number of each row (header = row 1), for in-place status updates.
+  let n = 1; const idx = new Map();
+  values.slice(1).forEach((r, i) => { if (Array.isArray(r) && r.some(c => c !== "" && c != null)) idx.set(n++, i + 2); });
+  rows.forEach((o, i) => Object.defineProperty(o, "_row", { value: idx.get(i + 1), enumerable: false }));
   return { headers, rows };
 }
 // get_values mirrors spreadsheets.values.get: {range, majorDimension, values:[[...]]}.
@@ -251,7 +602,7 @@ function dbMessage(e, tab) {
 
 // --- Adapter: Google Sheet through the viewer's Google Sheets connector (capability "mcp").
 const SheetAdapter = {
-  name: "Google Sheet", mcp: null, writable: false,
+  name: "Google Sheet", mcp: null, writable: false, updatable: false,
   async init() {
     this.mcp = await use("mcp");
     if (!this.mcp) return { ok: false, msg: `The ${CONFIG.sheetsServer} connector capability is unavailable in this view (signed out, not granted, or not declared). Nothing can load from the Sheet.` };
@@ -259,6 +610,7 @@ const SheetAdapter = {
       const lt = await this.mcp.listTools(CONFIG.sheetsServer);
       const srv = (lt.servers || []).find(s => s.server === CONFIG.sheetsServer);
       this.writable = !!srv && (srv.tools || []).some(t => t.name === "append_values");
+      this.updatable = !!srv && (srv.tools || []).some(t => t.name === "update_values");
     } catch { this.writable = false; }
     return { ok: true };
   },
@@ -276,6 +628,21 @@ const SheetAdapter = {
     }));
     return out;
   },
+  // Change one column of one row. Re-reads the row first and refuses if it no longer holds the same item
+  // (rows moved or were edited since the page loaded).
+  async updateField(tab, row, field, value, match, headers) {
+    const cols = headers && headers.length ? headers : HEADERS[tab];
+    const ci = cols.indexOf(field);
+    if (!row || ci < 0) throw { code: "no_row", message: "This row cannot be located in the Sheet." };
+    const letter = String.fromCharCode(65 + ci), last = String.fromCharCode(64 + cols.length);
+    const cur = await this.mcp.callTool(CONFIG.sheetsServer, "get_values", { spreadsheetId: CONFIG.spreadsheetId, range: `${tab}!A${row}:${last}${row}` }, { cache: false });
+    const vals = (valuesOf(cur.payload)[0] || []).map(v => String(v ?? ""));
+    for (const [k, v] of Object.entries(match)) if ((vals[cols.indexOf(k)] ?? "") !== v)
+      throw { code: "moved", message: "The Sheet changed since this page loaded. Refresh and try again." };
+    await this.mcp.callTool(CONFIG.sheetsServer, "update_values",
+      { spreadsheetId: CONFIG.spreadsheetId, range: `${tab}!${letter}${row}`, values: [[value]] }, { cache: false });
+    await this.mcp.invalidate(CONFIG.sheetsServer, "get_values").catch(() => {});
+  },
   async appendRow(tab, row, headers) {
     const order = headers && headers.length ? headers : HEADERS[tab];
     await this.mcp.callTool(CONFIG.sheetsServer, "append_values",
@@ -289,7 +656,7 @@ const SheetAdapter = {
 // One collection per tab (log, decisions, inbox, system, skills, agents, plus panel tabs); one document per row,
 // keyed by the Sheet column names.
 const DbAdapter = {
-  name: "artifact database", db: null, writable: true,
+  name: "artifact database", db: null, writable: true, updatable: false,   // status changes need the Sheet adapter
   async init() {
     this.db = await use("db");
     if (!this.db) return { ok: false, msg: "The artifact database (db capability) is unavailable in this view (signed out or not declared)." };
@@ -320,6 +687,55 @@ let PANELS = [];
 try { PANELS = JSON.parse($("panels").textContent || "[]"); if (!Array.isArray(PANELS)) throw 0; }
 catch { PANELS = []; banners.push({ kind: "warn", text: "The panels block is not valid JSON; extra panels are skipped." }); }
 
+// ---------------------------------------------------------------- charts
+// Horizontal bars, one series. Text stays in text inks; the bar carries the value. Optional click to filter.
+function barChart(counts, { onPick, selected, colorBy, order, max: cap = 10 } = {}) {
+  let entries = Object.entries(counts);
+  entries = order ? entries.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])) : entries.sort((a, b) => b[1] - a[1]);
+  if (entries.length > cap) { const rest = entries.slice(cap - 1).reduce((s, e) => s + e[1], 0); entries = [...entries.slice(0, cap - 1), ["Other", rest]]; }
+  if (!entries.length) return el("p", { class: "empty", text: "Nothing yet." });
+  const max = Math.max(1, ...entries.map(e => e[1]));
+  const total = entries.reduce((s, e) => s + e[1], 0);
+  return el("div", { class: "bars", role: "list" }, entries.map(([k, v]) => {
+    const f = el("div", { class: "f" + (colorBy ? " " + colorBy(k) : "") }); f.style.width = (v / max * 100).toFixed(1) + "%";
+    const pickable = onPick && k !== "Other";
+    return el("div", {
+      class: "bar" + (pickable ? " click" : "") + (selected === k ? " sel" : ""), role: pickable ? "button" : "listitem", tabindex: pickable ? 0 : null,
+      title: `${k}: ${v} (${Math.round(v / total * 100)}%)` + (pickable ? " · click to filter the list" : ""),
+      onclick: pickable ? () => onPick(k) : null,
+      onkeydown: pickable ? e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(k); } } : null,
+    }, [el("span", { class: "k" }, barKey(k)), el("div", { class: "tr" }, f), el("span", { class: "v", text: String(v) })]);
+  }));
+}
+const countBy = (rows, key) => rows.reduce((m, r) => { const k = r[key] || "(blank)"; m[k] = (m[k] || 0) + 1; return m; }, {});
+// Stacked columns per day (ok / partial / error), oldest left.
+function dailyColumns(log, days = 30) {
+  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
+  const buckets = Array.from({ length: days }, (_, i) => ({ d: new Date(start.getTime() + i * DAY), ok: 0, partial: 0, error: 0 }));
+  for (const r of log) {
+    const t = tsOf(r); if (!isFinite(t) || t < start.getTime()) continue;
+    const i = Math.floor((t - start.getTime()) / DAY); if (i < 0 || i >= days) continue;
+    const s = ["ok", "partial", "error"].includes(r.status) ? r.status : "partial";
+    buckets[i][s]++;
+  }
+  const max = Math.max(1, ...buckets.map(b => b.ok + b.partial + b.error));
+  const fmt = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const cols = el("div", { class: "cols", style: `--n:${days}`, role: "img", "aria-label": `Runs per day for the last ${days} days; busiest day ${max} runs` },
+    buckets.map(b => {
+      const n = b.ok + b.partial + b.error;
+      const segs = ["ok", "partial", "error"].filter(s => b[s]).map(s => el("div", { class: "seg " + s, style: `height:calc(${(b[s] / max * 100).toFixed(2)}% - 2px)` }));
+      return el("div", { class: "col", title: `${fmt(b.d)}: ${n} run${n === 1 ? "" : "s"}` + (n ? ` (${b.ok} ok, ${b.partial} partial, ${b.error} error)` : "") }, segs);
+    }));
+  const total = buckets.reduce((s, b) => s + b.ok + b.partial + b.error, 0);
+  return el("div", {}, [
+    el("div", { class: "headline" }, [el("b", { text: String(total) }), el("span", { text: `runs · busiest day ${max}` })]),
+    cols,
+    el("div", { class: "axis" }, [el("span", { text: fmt(buckets[0].d) }), el("span", { text: fmt(buckets[Math.floor(days / 2)].d) }), el("span", { text: "today" })]),
+    el("div", { class: "legend" }, [["ok", "var(--ok-dot)"], ["partial", "var(--warn-dot)"], ["error", "var(--err-dot)"]]
+      .map(([l, c]) => el("span", {}, [el("i", { style: "background:" + c }), l]))),
+  ]);
+}
+
 // ---------------------------------------------------------------- rendering
 function renderBanner() {
   const box = $("banner"); box.replaceChildren();
@@ -332,30 +748,105 @@ function renderBanner() {
 }
 const rows = tab => state.data[tab] || [];
 const ownSkills = () => rows("skills").filter(s => String(s.name || "").startsWith(CONFIG.prefix + "-"));
+const since30 = () => Date.now() - 30 * DAY;
+const log30 = () => rows("log").filter(r => tsOf(r) >= since30());
+const sheetPart = tab => ({ label: "Sheet › " + tab, href: sheetUrl(CONFIG.spreadsheetId), icon: "sheet-icon", title: `Central Sheet, tab "${tab}"` });
 
-function tile(label, value, sub) {
-  return el("div", { class: "tile" }, [el("div", { class: "lab", text: label }), el("div", { class: "val", text: value }), el("div", { class: "sub" }, sub)]);
+function tile(label, value, sub, opts = {}) {
+  return el("div", { class: "tile" + (opts.hot ? " hot" : "") + (opts.subtle ? " sub-tile" : "") },
+    [el("div", { class: "lab", text: label }), el("div", { class: "val" + (opts.txt ? " txt" : ""), text: value }), el("div", { class: "sub" }, sub)]);
+}
+function renderJump() {
+  const open = rows("inbox").filter(r => INBOX_OPEN.includes(r.status)).length;
+  const links = [["overview", "Overview"], ["runs", "Runs", rows("log").length], ["inbox", "Inbox", open || null], ["decisions", "Decisions"]];
+  for (const g of panelGroups()) links.push(["panel-" + g.key, g.title]);
+  links.push(["skills", "Skills"], ["agents", "Agents"]);
+  $("jump").replaceChildren(...links.map(([id, t, n]) => el("a", { href: "#" + id }, [t, n != null ? el("span", { class: "n", text: String(n) }) : null])));
 }
 function renderTiles() {
   const log = newestFirst(rows("log"));
-  const since = weekStart();
-  const week = log.filter(r => tsOf(r) >= since);
-  const by = t => week.filter(r => r.trigger === t).length;
+  const week = log.filter(r => tsOf(r) >= weekStart());
+  const elapsed = Date.now() - weekStart();   // compare with the same stretch of last week, not the whole week
+  const prev = log.filter(r => tsOf(r) >= weekStart(1) && tsOf(r) < weekStart(1) + elapsed).length;
+  const l30 = log30(), ok30 = l30.filter(r => r.status === "ok").length;
+  const inbox = rows("inbox"), needs = inbox.filter(r => INBOX_OPEN.includes(r.status));
+  const agentReview = rows("agents").reduce((n, a) => n + (parseInt(a.review_open, 10) || 0), 0);
   const last = log[0];
+  const delta = week.length - prev;
   $("tiles").replaceChildren(
-    tile("Last run", last ? last.skill || "—" : "—", last ? [fmtTs(last.ts), " · ", pill(last.status)] : "No runs logged yet"),
-    tile("Runs this week", String(week.length), `chat ${by("chat")} · task ${by("task")} · inbox ${by("inbox")}`),
-    tile("Errors this week", String(week.filter(r => r.status === "error").length), "status = error since Monday"),
+    tile("Needs you", String(needs.length + agentReview),
+      `${needs.filter(r => r.status === "open").length} open · ${needs.filter(r => r.status === "manual").length} manual · ${agentReview} agent reviews`, { hot: needs.length + agentReview > 0 }),
+    tile("Runs this week", String(week.length), [el("span", { class: delta >= 0 ? "delta-up" : "delta-down", text: (delta >= 0 ? "▲ " : "▼ ") + Math.abs(delta) }), ` vs same point last week (${prev})`]),
+    tile("Success, 30 days", l30.length ? Math.round(ok30 / l30.length * 100) + "%" : "—",
+      `${l30.filter(r => r.status === "partial").length} partial · ${l30.filter(r => r.status === "error").length} error of ${l30.length}`),
+    tile("Last run", last ? last.skill || "—" : "—", last ? [ago(tsOf(last)), " · ", pill(last.status)] : "No runs logged yet", { txt: true }),
     tile("Pending sync", String(log.filter(r => isTrue(r.pending_sync)).length), "rows only in the repo mirror"),
-    tile("Skills active", String(ownSkills().filter(s => s.status === "active").length), `${CONFIG.prefix}-* skills`),
-    tile("Agents active", String(rows("agents").filter(a => a.status === "active").length), `${rows("agents").reduce((n, a) => n + (parseInt(a.review_open, 10) || 0), 0)} waiting on you`),
+    tile("Ideas waiting", String(inbox.filter(r => r.status === "candidate").length), "inbox candidates (procedure changes)"),
   );
 }
 
-const filters = { skill: "", trigger: "", status: "" };
+function clampable(text, on) {
+  const n = el("div", { class: "req" + (on ? " clamp" : ""), text, title: on ? "Click to expand" : null });
+  if (on) n.addEventListener("click", () => n.classList.toggle("clamp"));
+  return n;
+}
+function inboxItem(r, { compact = false } = {}) {
+  const prompt = r.status === "manual" ? promptOf(r.request) : "";
+  const req = clampable(r.request, compact);
+  const result = String(r.result_link || "").trim();
+  const foot = el("div", { class: "foot" }, [
+    el("button", { type: "button", class: "small", text: "Details", onclick: () => openInboxItem(r) }),
+    el("span", { text: fmtTs(r.ts) }),
+    r.source ? el("span", { text: r.source }) : null,
+    el("span", { text: "→ " + (r.target_skill || "unassigned") }),
+    compact ? pill(r.status) : null,
+    result ? el("span", { class: "note" }, ["result: ", ...richText(result)]) : null,
+    prompt ? copyButton(prompt) : null,
+    rowSource("ops/inbox.jsonl", r.ts, "Mirror: ops/inbox.jsonl"),
+  ]);
+  return el("div", { class: "item" }, [req, foot]);
+}
+function renderNeeds() {
+  const box = $("needs");
+  const items = newestFirst(rows("inbox").filter(r => INBOX_OPEN.includes(r.status)));
+  const flagged = rows("agents").filter(a => a.flag || parseInt(a.review_open, 10) > 0);
+  if (!state.ready) { box.replaceChildren(el("p", { class: "empty", text: "Loading…" })); return; }
+  if (!items.length && !flagged.length) { box.replaceChildren(el("p", { class: "empty", text: "Nothing is waiting on you." })); return; }
+  fill(box,
+    ...items.slice(0, 6).map(r => inboxItem(r, { compact: true })),
+    ...flagged.map(a => el("div", { class: "item" }, [el("div", { text: `Agent ${a.name}` }),
+      el("div", { class: "foot" }, [a.flag ? pill(a.flag) : null, a.review_open ? el("span", { text: `${a.review_open} waiting for review` }) : null])])),
+    items.length > 6 ? el("div", { class: "more", text: `${items.length - 6} more in the inbox.` }) : null,
+  );
+}
+
+// ---- Runs
+const filters = { skill: "", trigger: "", status: "", q: "" };
+let logLimit = 30;
 function fillSelect(sel, label, values, current) {
   sel.replaceChildren(el("option", { value: "", text: "All " + label }), ...values.map(v => el("option", { value: v, text: v })));
   sel.value = values.includes(current) ? current : "";
+}
+function renderRunsGlance() {
+  const l30 = log30();
+  const first = Math.min(...rows("log").map(tsOf).filter(isFinite));
+  const days = isFinite(first) ? Math.max(14, Math.min(30, Math.ceil((Date.now() - first) / DAY) + 1)) : 30;
+  $("runs-daily-h").textContent = `Runs per day, last ${days} days`;
+  $("runs-daily").replaceChildren(dailyColumns(rows("log"), days));
+  const own = l30.filter(r => !CONFIG.routingSkills.includes(r.skill));
+  $("runs-by-skill").replaceChildren(barChart(countBy(own, "skill"), { selected: filters.skill, onPick: k => setLogFilter("skill", filters.skill === k ? "" : k) }),
+    el("div", { class: "legend", text: `${l30.length - own.length} routing runs (${CONFIG.routingSkills.join(", ")}) not counted` }));
+  const trig = countBy(l30, "trigger"), st = countBy(l30, "status");
+  $("runs-by-trigger").replaceChildren(
+    barChart(trig, { selected: filters.trigger, onPick: k => setLogFilter("trigger", filters.trigger === k ? "" : k) }),
+    el("div", { style: "height:10px" }),
+    barChart(st, { order: ["ok", "partial", "error"], colorBy: statusClass, selected: filters.status, onPick: k => setLogFilter("status", filters.status === k ? "" : k) }),
+  );
+  sourceLine($("runs-src"), [sheetPart("log"), { label: "ops/log/", href: repoTree("ops/log"), title: "Repository mirror, one file per month" }, { label: "history", href: repoHistory("ops/log"), icon: "hist-icon", title: "Git history of the log mirror" }]);
+}
+function setLogFilter(k, v) {
+  filters[k] = v; logLimit = 30; renderLogFilters(); renderLog(); renderRunsGlance();
+  $("runs-detail").open = true; $("runs-detail").scrollIntoView({ block: "start" });
 }
 function renderLogFilters() {
   const log = rows("log");
@@ -365,77 +856,139 @@ function renderLogFilters() {
   fillSelect($("f-status"), "statuses", uniq("status"), filters.status);
 }
 function renderLog() {
-  const list = newestFirst(rows("log")).filter(r =>
-    (!filters.skill || r.skill === filters.skill) && (!filters.trigger || r.trigger === filters.trigger) && (!filters.status || r.status === filters.status)).slice(0, 50);
+  const q = lc(filters.q);
+  const all = newestFirst(rows("log")).filter(r =>
+    (!filters.skill || r.skill === filters.skill) && (!filters.trigger || r.trigger === filters.trigger) && (!filters.status || r.status === filters.status)
+    && (!q || lc(r.summary).includes(q) || lc(r.task_id).includes(q) || lc(r.skill).includes(q)));
+  const list = all.slice(0, logLimit);
+  $("runs-count").textContent = all.length === rows("log").length ? `${all.length}` : `${all.length} of ${rows("log").length}`;
   const body = $("log-body");
-  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "empty", text: state.ready ? "No runs match." : "Loading…" }))); return; }
-  body.replaceChildren(...list.map(r => el("tr", { title: r.task_id || null }, [
-    el("td", { class: "t", text: fmtTs(r.ts) }), el("td", { text: r.skill }), el("td", { text: r.trigger }),
-    el("td", {}, pill(r.status)), el("td", { text: r.summary }), el("td", {}, linkIcon(r.link, "Open run output")),
-  ])));
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "empty", text: state.ready ? "No runs match." : "Loading…" }))); $("log-more").replaceChildren(); return; }
+  body.replaceChildren(...list.map(r => {
+    const s = splitSummary(r.summary);
+    return el("tr", { class: "pick", title: "Open run details", onclick: e => { if (!e.target.closest("a,button")) openRun(r); } }, [
+      el("td", { class: "t", text: fmtTs(r.ts) }),
+      el("td", {}, [el("div", { text: r.skill }), el("div", { class: "mono", text: r.trigger + (r.model ? " · " + r.model : "") })]),
+      el("td", {}, [pill(r.status), isTrue(r.pending_sync) ? el("div", { class: "mono", text: "pending sync" }) : null]),
+      el("td", { title: s.json || null }, [el("div", { text: s.text }), el("div", { class: "mono", text: r.task_id })]),
+      el("td", { class: "links" }, linkIcon(r.link, "Open run output")),
+      el("td", { class: "links" }, rowSource(logFile(r), r.task_id, "Mirror: " + logFile(r))),
+    ]);
+  }));
+  const more = $("log-more"); more.replaceChildren(el("span", { text: `Showing ${list.length} of ${all.length}.` }));
+  if (all.length > list.length) more.append(el("button", { class: "small", type: "button", text: "Show 100 more", onclick: () => { logLimit += 100; renderLog(); } }));
+  const active = Object.entries(filters).filter(([, v]) => v);
+  for (const [k, v] of active) more.append(el("span", { class: "chip" }, [`${k}: ${v}`, el("button", { type: "button", "aria-label": "Clear filter " + k, text: "×", onclick: () => { filters[k] = ""; if (k === "q") $("f-q").value = ""; setLogFilter(k, ""); } })]));
 }
 
+// ---- Inbox
 function promptOf(request) {
   const m = String(request || "").match(/^\s*prompt:\s?([\s\S]*)$/im);
   return m ? m[1].trim() : "";
 }
-function copyButton(text, status) {
+function copyButton(text) {
   return el("button", { type: "button", class: "small", text: "Copy prompt", onclick: async e => {
     const b = e.currentTarget;
     try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
-    catch { b.textContent = "Copy blocked"; status.textContent = "Select the prompt text above and copy it by hand."; }
-    setTimeout(() => { b.textContent = "Copy prompt"; }, 2000);
+    catch { b.textContent = "Copy blocked: select the text"; }
+    setTimeout(() => { b.textContent = "Copy prompt"; }, 2500);
   } });
 }
+let inboxPick = "";
+const groupOpen = {};   // inbox status -> open/closed as the viewer left it
 function renderInbox() {
-  const box = $("inbox"); box.replaceChildren();
-  const items = newestFirst(rows("inbox"));
-  if (!items.length) { box.append(el("p", { class: "empty", text: state.ready ? "Inbox is empty." : "Loading…" })); return; }
+  const all = rows("inbox");
+  sourceLine($("inbox-src"), [sheetPart("inbox"), { label: "ops/inbox.jsonl", href: repoFile("ops/inbox.jsonl") }, { label: "history", href: repoHistory("ops/inbox.jsonl"), icon: "hist-icon" }]);
+  const statusCounts = Object.fromEntries(INBOX_STATUSES.map(s => [s, all.filter(r => r.status === s).length]).filter(([, n]) => n));
+  $("inbox-by-status").replaceChildren(barChart(statusCounts, { order: INBOX_STATUSES, colorBy: statusClass, selected: inboxPick,
+    onPick: k => { inboxPick = inboxPick === k ? "" : k; renderInbox(); } }));
+  $("inbox-by-skill").replaceChildren(barChart(countBy(all.filter(r => r.status !== "done"), "target_skill"), { max: 8 }));
+  const box = $("inbox-list"); box.replaceChildren();
+  const q = lc($("in-q").value);
+  const items = newestFirst(all).filter(r => (!q || lc(r.request).includes(q) || lc(r.target_skill).includes(q)) && (!inboxPick || r.status === inboxPick));
+  $("inbox-count").textContent = String(items.length);
+  if (!items.length) { box.append(el("p", { class: "empty", text: state.ready ? (all.length ? "No items match." : "Inbox is empty.") : "Loading…" })); return; }
+  if (inboxPick) box.append(el("div", { class: "more" }, el("span", { class: "chip" }, [`status: ${inboxPick}`, el("button", { type: "button", text: "×", "aria-label": "Clear status filter", onclick: () => { inboxPick = ""; renderInbox(); } })])));
   for (const st of INBOX_STATUSES) {
     const group = items.filter(r => r.status === st);
-    if (!group.length && st === "done") continue;
-    const g = el("div", { class: "group" }, el("h3", {}, [pill(st), el("span", { class: "n", text: String(group.length) })]));
-    for (const r of (st === "done" ? group.slice(0, 10) : group)) {
-      const sm = el("div", { class: "sm", text: [fmtTs(r.ts), r.source, r.target_skill || "unassigned"].filter(Boolean).join(" · ") });
-      const prompt = st === "manual" ? promptOf(r.request) : "";
-      g.append(el("div", { class: "item" }, [
-        el("div", {}, [el("div", { class: "req", text: r.request }), sm]),
-        el("div", { class: "acts" }, [prompt ? copyButton(prompt, sm) : null, linkIcon(r.result_link, "Open result")]),
-      ]));
-    }
-    if (!group.length) g.append(el("p", { class: "empty", text: "None." }));
+    if (!group.length) continue;
+    const startOpen = INBOX_OPEN.includes(st) || !!inboxPick || !!q;
+    const g = el("details", { class: "group" }, el("summary", {}, [pill(st), el("span", { class: "n", text: String(group.length) })]));
+    const initial = groupOpen[st] ?? startOpen; let settled = false;
+    g.open = initial;
+    // setting .open also fires "toggle": skip that one, record only the viewer's own clicks
+    g.addEventListener("toggle", () => { if (!settled) { settled = true; if (g.open === initial) return; } groupOpen[st] = g.open; });
+    const shown = st === "done" && !q && !inboxPick ? group.slice(0, 15) : group;
+    for (const r of shown) g.append(inboxItem(r, { compact: st === "candidate" || st === "done" }));
+    if (shown.length < group.length) g.append(el("div", { class: "more", text: `${group.length - shown.length} older done items: search or pick "done" above to see them.` }));
     box.append(g);
   }
 }
 
+// ---- Decisions
 function renderDecisions() {
-  const list = newestFirst(rows("decisions")).slice(0, 20);
-  const box = $("decisions");
-  if (!list.length) { box.replaceChildren(el("p", { class: "empty", text: state.ready ? "No decisions recorded." : "Loading…" })); return; }
-  box.replaceChildren(...list.map(d => el("div", { class: "item" }, [
-    el("div", {}, [el("div", { class: "req", text: d.decision }), el("div", { class: "sm" }, [fmtTs(d.date), " · ", d.skill || "", " · ", pill(d.status)])]),
-    el("div", { class: "acts" }, linkIcon(d.rationale_link, "Open rationale")),
-  ])));
+  const all = newestFirst(rows("decisions"));
+  sourceLine($("dec-src"), [sheetPart("decisions"), { label: "ops/decisions.md", href: repoFile("ops/decisions.md") }, { label: "history", href: repoHistory("ops/decisions.md"), icon: "hist-icon" }]);
+  const active = all.filter(d => (d.status || "active") === "active");
+  const last = all[0];
+  $("dec-head").replaceChildren(el("div", { class: "headline" }, [el("b", { text: String(active.length) }), el("span", { text: `active · ${all.length - active.length} revoked · last ${last ? ago(tsOf(last)) : "never"}` })]));
+  $("dec-by-skill").replaceChildren(barChart(countBy(active, "skill"), { max: 6 }));
+  const q = lc($("dec-q").value);
+  const list = all.filter(d => !q || lc(d.decision).includes(q) || lc(d.skill).includes(q));
+  $("dec-count").textContent = String(list.length);
+  const box = $("dec-list");
+  if (!list.length) { box.replaceChildren(el("p", { class: "empty", text: state.ready ? "No decisions match." : "Loading…" })); return; }
+  fill(box, ...list.slice(0, q ? 100 : 25).map(d => el("div", { class: "item" }, [
+    clampable(d.decision, !q),
+    el("div", { class: "foot" }, [el("span", { text: fmtTs(d.date) }), el("span", { text: d.skill || "" }), pill(d.status || "active"),
+      d.rationale_link ? el("span", { class: "note" }, ["rationale: ", ...richText(d.rationale_link)]) : null,
+      rowSource("ops/decisions.md", null, "Mirror: ops/decisions.md")]),
+  ])), list.length > 25 && !q ? el("div", { class: "more", text: `${list.length - 25} older decisions: search to find them.` }) : null);
 }
 
+// ---- Skills
 function renderSkills() {
   const list = ownSkills().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  sourceLine($("skills-src"), [sheetPart("skills"), { label: "ops/skills.yaml", href: repoFile("ops/skills.yaml") }, { label: ".claude/skills/", href: repoTree(".claude/skills") }]);
+  const runs = countBy(log30(), "skill");
+  const active = list.filter(s => (s.status || "active") === "active");
+  $("skills-head").replaceChildren(el("div", { class: "headline" }, [el("b", { text: String(active.length) }), el("span", { text: `active ${CONFIG.prefix}-* skills · runs by role, 30 days` })]));
+  const byRole = {};
+  for (const s of list) byRole[s.role || "(none)"] = (byRole[s.role || "(none)"] || 0) + (runs[s.name] || 0);
+  $("skills-by-role").replaceChildren(barChart(byRole, { max: 8 }));
+  const quiet = active.filter(s => !runs[s.name]);
+  $("skills-quiet").replaceChildren(quiet.length
+    ? el("div", { class: "bars" }, quiet.slice(0, 10).map(s => el("div", { class: "foot", style: "display:flex;justify-content:space-between;font-size:13px" }, [el("span", { text: s.name }), el("span", { class: "mono", text: "last " + ago(tsOf({ last_run: s.last_run })) })])))
+    : el("p", { class: "empty", text: "Every active skill ran in the last 30 days." }));
+  $("skills-count").textContent = String(list.length);
   const body = $("skills-body");
-  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 9, class: "empty", text: state.ready ? `No ${CONFIG.prefix}-* skills yet.` : "Loading…" }))); return; }
-  body.replaceChildren(...list.map(s => el("tr", {}, [
-    el("td", { text: s.name }), el("td", { text: s.kind }), el("td", { text: s.role }), el("td", { text: s.function }),
-    el("td", { text: s.model }), el("td", { text: s.effort }), el("td", { text: s.dashboard }),
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 8, class: "empty", text: state.ready ? `No ${CONFIG.prefix}-* skills yet.` : "Loading…" }))); }
+  else body.replaceChildren(...list.map(s => el("tr", {}, [
+    el("td", {}, [el("div", { text: s.name }), el("div", { class: "mono", text: [s.kind === "function" ? "fn of " + CONFIG.prefix + "-" + s.role : s.role, s.dashboard && s.dashboard !== "none" ? "panel " + s.dashboard : ""].filter(Boolean).join(" · ") })]),
+    el("td", { text: s.kind }), el("td", { text: s.model }), el("td", { text: s.effort }),
+    el("td", { class: "num", text: String(runs[s.name] || 0) }),
     el("td", { class: "t", text: fmtTs(s.last_run) }), el("td", {}, pill(s.status)),
+    el("td", { class: "links" }, [linkIcon(repoFile(skillFile(s.name)), "SKILL.md", "file-icon"), linkIcon(repoHistory(`.claude/skills/${s.name}`), "History of this skill", "hist-icon")]),
   ])));
   const sel = $("in-skill"), cur = sel.value;
-  sel.replaceChildren(el("option", { value: "", text: "Let the assistant decide" }), ...list.filter(s => s.status === "active").map(s => el("option", { value: s.name, text: s.name })));
+  sel.replaceChildren(el("option", { value: "", text: "Let the assistant decide" }), ...active.map(s => el("option", { value: s.name, text: s.name })));
   sel.value = cur;
 }
 
+// ---- Agents
 function renderAgents() {
   const list = [...rows("agents")].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  sourceLine($("agents-src"), [sheetPart("agents"), { label: "ops/agents.yaml", href: repoFile("ops/agents.yaml") }, { label: "agents/", href: repoTree("agents") }]);
+  const by = s => list.filter(a => a.status === s).length;
+  $("agents-tiles").replaceChildren(
+    tile("Active", String(by("active")), `${by("shadow")} in shadow`, { subtle: true }),
+    tile("Draft", String(by("draft")), "built, trigger off", { subtle: true }),
+    tile("Flagged", String(list.filter(a => a.flag).length), "failing, gate, promote or idle", { subtle: true, hot: list.some(a => a.flag) }),
+    tile("Waiting on you", String(list.reduce((n, a) => n + (parseInt(a.review_open, 10) || 0), 0)), "agent outputs to review", { subtle: true }),
+  );
+  $("agents-count").textContent = String(list.length);
   const body = $("agents-body");
-  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 10, class: "empty", text: state.agentsReady ? "No agents yet." : "Loading…" }))); return; }
+  if (!list.length) { body.replaceChildren(el("tr", {}, el("td", { colspan: 11, class: "empty", text: state.agentsReady ? "No agents yet." : "Loading…" }))); return; }
   body.replaceChildren(...list.map(a => el("tr", {}, [
     el("td", { text: a.name }), el("td", { text: a.skill }), el("td", { text: a.mode }), el("td", { text: a.trigger }), el("td", { text: a.runner }),
     el("td", {}, pill(a.status)),
@@ -443,10 +996,13 @@ function renderAgents() {
     el("td", { class: "num", text: a.review_open }),
     el("td", {}, a.flag ? pill(a.flag) : null),
     el("td", { class: "t", text: fmtTs(a.last_run) }),
+    el("td", { class: "links" }, [linkIcon(repoFile(`agents/${a.name}/agent.yaml`), "agent.yaml", "file-icon"), linkIcon(repoFile(`agents/${a.name}/plan.md`), "plan.md", "ext-icon")]),
   ])));
 }
 
-// ---------------------------------------------------------------- extensible panels
+// ---------------------------------------------------------------- skill panels (panels.yaml)
+// Panels that share a `section` (default: their skill) render as one block: count_by / latest panels form the
+// glance row, list panels the detail list under it. Clicking a bar filters the section's lists by that value.
 function panelTab(p) {
   const src = String(p.source || "");
   if (src === "log") return null;
@@ -463,50 +1019,119 @@ async function loadPanelData(fresh) {
     for (const t of tabs) { state.extra[sid + "|" + t] = r.data[t]; state.extraErrors[sid + "|" + t] = r.errors[t]; }
   }
 }
-function barChart(counts) {
-  let entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  if (entries.length > 12) { const rest = entries.slice(11).reduce((s, e) => s + e[1], 0); entries = [...entries.slice(0, 11), ["Other", rest]]; }
-  const max = Math.max(1, ...entries.map(e => e[1]));
-  const total = entries.reduce((s, e) => s + e[1], 0);
-  return el("div", { class: "bars", role: "list" }, entries.map(([k, v]) => {
-    const f = el("div", { class: "f" }); f.style.width = (v / max * 100).toFixed(1) + "%";
-    return el("div", { class: "bar", role: "listitem", title: `${k}: ${v} (${Math.round(v / total * 100)}%)` },
-      [el("span", { class: "k", text: k }), el("div", { class: "tr" }, f), el("span", { class: "v", text: String(v) })]);
-  }));
+const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+function panelGroups() {
+  const sorted = [...PANELS].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+  const groups = [];
+  for (const p of sorted) {
+    const key = slug(p.section || p.skill || p.id);
+    let g = groups.find(x => x.key === key);
+    if (!g) groups.push(g = { key, title: p.section || (p.skill ? p.skill.replace(CONFIG.prefix + "-", "").replace(/-/g, " ").replace(/^./, c => c.toUpperCase()) : p.title || p.id), skill: p.skill, panels: [] });
+    g.panels.push(p);
+  }
+  return groups;
 }
-function renderPanel(p) {
-  const card = el("div", { class: "card", id: "panel-" + String(p.id || "").replace(/[^A-Za-z0-9-]/g, "") }, el("h2", { text: p.title || p.id || "Panel" }));
+const panelFilters = {};   // section key -> {field, value}
+const panelLimits = {};
+const openPanels = new Set();   // list panels the viewer opened; re-renders keep them open
+function panelData(p) {
   const tab = panelTab(p);
-  if (tab === undefined) { card.append(el("p", { class: "empty", text: `Unknown source "${p.source}".` })); return card; }
-  const data = tab === null ? rows("log") : state.extra[panelKey(p)];
-  const err = tab === null ? state.errors.log : state.extraErrors[panelKey(p)];
-  if (err) card.append(el("p", { class: "msg warn", text: err }));
-  if (!data) { card.append(el("p", { class: "empty", text: "Loading…" })); return card; }
+  return { tab, data: tab === null ? rows("log") : state.extra[panelKey(p)], err: tab === null ? state.errors.log : state.extraErrors[panelKey(p)] };
+}
+function renderGlancePanel(p, g) {
+  const box = el("div", { class: "g" }, el("h3", { text: p.title || p.id }));
+  const { tab, data, err } = panelData(p);
+  if (tab === undefined) { box.append(el("p", { class: "empty", text: `Unknown source "${p.source}".` })); return box; }
+  if (err) box.append(el("p", { class: "msg warn", text: err }));
+  if (!data) { box.append(el("p", { class: "empty", text: "Loading…" })); return box; }
   const fields = Array.isArray(p.fields) && p.fields.length ? p.fields : Object.keys(data[0] || {}).slice(0, 5);
   const agg = String(p.aggregation || "list");
-  if (!data.length) card.append(el("p", { class: "empty", text: "No rows yet." }));
+  if (!data.length) box.append(el("p", { class: "empty", text: "No rows yet." }));
   else if (agg.startsWith("count_by:")) {
-    const field = agg.slice(9), counts = {};
-    for (const r of data) { const k = r[field] || "(blank)"; counts[k] = (counts[k] || 0) + 1; }
-    card.append(barChart(counts));
+    const field = agg.slice(9), f = panelFilters[g.key];
+    const isStatus = /status|impact|flag/.test(field);
+    box.append(el("div", { class: "headline" }, [el("b", { text: String(data.length) }), el("span", { text: "rows" })]),
+      barChart(countBy(data, field), { colorBy: isStatus ? statusClass : null, selected: f && f.field === field ? f.value : "",
+        onPick: k => { panelFilters[g.key] = f && f.field === field && f.value === k ? null : { field, value: k }; for (const lp of g.panels) if (String(lp.aggregation || "list") === "list") openPanels.add(lp.id); renderPanels(); } }));
   } else if (agg === "latest") {
     const r = newestFirst(data)[0] || data[data.length - 1];
-    card.append(tile(fields[0] || "Latest", r[fields[0]] || "—", fields.slice(1).map(f => r[f]).filter(Boolean).join(" · ") || fmtTs(r.ts || r.date)));
-  } else {
-    const list = newestFirst(data).slice(0, p.limit || 20);
-    card.append(el("div", { class: "scroll" }, el("table", { class: "stack" }, [
-      el("thead", {}, el("tr", {}, fields.map(f => el("th", { text: f })))),
-      el("tbody", {}, list.map(r => el("tr", {}, fields.map(f => el("td", {}, /^https:\/\//i.test(r[f] || "") ? linkIcon(r[f], f) : String(r[f] ?? "")))))),
-    ])));
+    box.append(tile(fields[0] || "Latest", r[fields[0]] || "—", fields.slice(1).map(f => r[f]).filter(Boolean).join(" · ") || fmtTs(r.ts || r.date), { subtle: true }));
   }
-  return card;
+  return box;
+}
+function cellFor(p, f, r) {
+  const v = String(r[f] ?? "");
+  if (/^https:\/\//i.test(v)) return linkIcon(v, f);
+  if (f === "status" || f === "impact") return v ? pill(v) : "";
+  if (/(_at|_date|^date|^ts)$/.test(f)) return el("span", { class: "t", text: fmtTs(v) });
+  return v;
+}
+function renderListPanel(p, g) {
+  const { tab, data, err } = panelData(p);
+  const det = el("details", { class: "detail" });
+  det.open = openPanels.has(p.id);
+  det.addEventListener("toggle", () => { det.open ? openPanels.add(p.id) : openPanels.delete(p.id); });
+  const sum = el("summary", {}, [p.title || p.id]); det.append(sum);
+  if (err) det.append(el("p", { class: "msg warn", text: err }));
+  if (!data) { det.append(el("p", { class: "empty", text: "Loading…" })); return det; }
+  const cols = Object.keys(data[0] || {});
+  const links = Array.isArray(p.links) ? p.links : cols.filter(c => /_link$/.test(c));
+  const taskField = p.task_field || (cols.includes("last_task_id") ? "last_task_id" : "");
+  const fields = (Array.isArray(p.fields) && p.fields.length ? p.fields : Object.keys(data[0] || {}).slice(0, 5)).filter(f => !links.includes(f));
+  const f = panelFilters[g.key];
+  const qBox = el("input", { type: "search", placeholder: "Search", "aria-label": "Search " + (p.title || p.id) });
+  qBox.value = p._q || "";
+  const filtered = newestFirst(data).filter(r => (!f || (r[f.field] || "(blank)") === f.value) && (!p._q || Object.values(r).some(v => lc(v).includes(lc(p._q)))));
+  const lim = panelLimits[p.id] || p.limit || 20;
+  sum.append(el("span", { class: "n", text: filtered.length === data.length ? String(data.length) : `${filtered.length} of ${data.length}` }));
+  const tableBox = el("div", { class: "scroll" });
+  const draw = () => {
+    const shown = filtered.slice(0, lim);
+    tableBox.replaceChildren(el("table", { class: "stack" }, [
+      el("thead", {}, el("tr", {}, [...fields.map(c => el("th", { text: c.replace(/_/g, " ") })), el("th", { text: "Source" })])),
+      el("tbody", {}, shown.length ? shown.map(r => el("tr", { class: "pick", title: "Open details", onclick: e => { if (!e.target.closest("a,button")) openRow(p.title || p.id, r, fields,
+        [...links.map(c => r[c] ? el("a", { class: "btn", href: r[c], target: "_blank", rel: "noopener noreferrer", text: c.replace(/_/g, " ") }) : null),
+          taskField && r[taskField] ? el("a", { class: "btn", href: repoSearch(r[taskField]), target: "_blank", rel: "noopener noreferrer", text: "Find run " + r[taskField] }) : null,
+          ...(taskField && r[taskField] && logById().get(r[taskField]) ? [el("button", { type: "button", class: "small", text: "Open run", onclick: () => openRun(logById().get(r[taskField])) })] : []),
+          sheetUrl(p.sheetId || CONFIG.spreadsheetId) ? el("a", { class: "btn", href: sheetUrl(p.sheetId || CONFIG.spreadsheetId), target: "_blank", rel: "noopener noreferrer", text: "Sheet › " + tab }) : null]); } }, [
+        ...fields.map(c => el("td", {}, cellFor(p, c, r))),
+        el("td", { class: "links" }, [...links.map(c => linkIcon(r[c], c.replace(/_/g, " "))),
+          taskField && r[taskField] ? linkIcon(repoSearch(r[taskField]), `Find run ${r[taskField]} in the log and repository`, "hist-icon") : null]),
+      ])) : el("tr", {}, el("td", { colspan: fields.length + 1, class: "empty", text: "No rows match." }))),
+    ]));
+  };
+  draw();
+  qBox.addEventListener("input", () => { p._q = qBox.value; clearTimeout(p._t); p._t = setTimeout(() => { renderPanels(); const n = $("panel-" + g.key)?.querySelector("input[type=search]"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
+  const more = el("div", { class: "more" }, el("span", { text: `Showing ${Math.min(lim, filtered.length)} of ${filtered.length}.` }));
+  if (filtered.length > lim) more.append(el("button", { class: "small", type: "button", text: "Show all", onclick: () => { panelLimits[p.id] = 1e6; renderPanels(); } }));
+  if (f) more.append(el("span", { class: "chip" }, [`${f.field.replace(/_/g, " ")}: ${f.value}`, el("button", { type: "button", text: "×", "aria-label": "Clear filter", onclick: () => { panelFilters[g.key] = null; renderPanels(); } })]));
+  det.append(el("div", { class: "filters" }, qBox), tableBox, more);
+  return det;
 }
 function renderPanels() {
-  const sorted = [...PANELS].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-  $("panels-root").replaceChildren(...sorted.map(renderPanel));
+  const root = $("panels-root");
+  root.replaceChildren(...panelGroups().map(g => {
+    const glance = g.panels.filter(p => String(p.aggregation || "list") !== "list");
+    const lists = g.panels.filter(p => String(p.aggregation || "list") === "list");
+    const srcBox = el("div", { class: "src" });
+    const first = g.panels[0], tab = panelTab(first);
+    const parts = [];
+    if (tab) parts.push({ label: "Sheet › " + tab, href: sheetUrl(first.sheetId || CONFIG.spreadsheetId), icon: "sheet-icon", title: `Sheet ${first.sheetId || CONFIG.spreadsheetId}, tab "${tab}"` });
+    if (g.skill) parts.push({ label: g.skill + "/data-schema.yaml", href: repoFile(`.claude/skills/${g.skill}/data-schema.yaml`) }, { label: "SKILL.md", href: repoFile(skillFile(g.skill)) });
+    sourceLine(srcBox, parts);
+    return el("section", { class: "band sec", id: "panel-" + g.key, style: "padding-top:0" }, el("div", { class: "card" }, [
+      el("div", { class: "sec-head" }, [el("h2", { text: g.title }), srcBox]),
+      glance.length ? el("div", { class: "glance" }, glance.map(p => renderGlancePanel(p, g))) : null,
+      ...lists.map(p => renderListPanel(p, g)),
+    ]));
+  }));
 }
 
-function renderAll() { renderBanner(); renderTiles(); renderLogFilters(); renderLog(); renderInbox(); renderDecisions(); renderSkills(); renderAgents(); renderPanels(); }
+function renderAll() {
+  renderBanner(); renderJump(); renderTiles(); renderNeeds();
+  renderRunsGlance(); renderLogFilters(); renderLog();
+  renderInbox(); renderDecisions(); renderPanels(); renderSkills(); renderAgents();
+}
 
 // ---------------------------------------------------------------- inbox form
 function setFormEnabled(on) { for (const id of ["in-request", "in-skill", "in-priority", "in-send"]) $(id).disabled = !on; }
@@ -559,9 +1184,16 @@ async function start() {
   document.title = title;
   $("title").textContent = title;
   $("source").textContent = "Source: " + adapter.name;
+  if (hasRepo()) $("repo-meta").replaceChildren(el("a", { href: CONFIG.repoUrl, target: "_blank", rel: "noopener noreferrer", text: "Repository" }));
   for (const [id, key] of [["f-skill", "skill"], ["f-trigger", "trigger"], ["f-status", "status"]])
-    $(id).addEventListener("change", e => { filters[key] = e.target.value; renderLog(); });
+    $(id).addEventListener("change", e => { filters[key] = e.target.value; logLimit = 30; renderLog(); renderRunsGlance(); });
+  let qt; $("f-q").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { filters.q = e.target.value.trim(); logLimit = 30; renderLog(); }, 200); });
+  $("in-q").addEventListener("input", () => renderInbox());
+  $("dec-q").addEventListener("input", () => renderDecisions());
+  for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => $(b.dataset.go).scrollIntoView({ block: "start" }));
   $("refresh").addEventListener("click", () => refresh(true));
+  $("dlg-close").addEventListener("click", () => $("dlg").close());
+  $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
   setFormEnabled(false); renderAll();
 
   if (CONFIG.dataSource !== "db" && placeholder(CONFIG.spreadsheetId)) {

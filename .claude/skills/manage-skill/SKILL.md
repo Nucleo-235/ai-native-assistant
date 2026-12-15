@@ -124,17 +124,37 @@ Open items, Learnings). Fill Facts and Rules only from what the titular said.
 ### 9. Dashboard
 
 If (d) is yes, append one entry per panel to `dashboard/panels.yaml` (create
-the file with `panels:` if missing):
+the file with `panels:` if missing). Keys and values are documented in the
+header of `dashboard/panels.yaml`; follow its design rule: a skill block is
+**at a glance, then the detail**. Every block has at least one glance panel
+(`count_by:<field>` on a status, owner or project field, or `latest`) and one
+`list` panel with each row's source, all sharing one `section` (only the
+`list` when the titular chose "list only"):
 
 ```yaml
-  - id: <name>-<panel-slug>
+  - id: <name>-<entity>-by-status
     skill: <name>
-    title: <title in English>
+    section: <block heading in English, e.g. Security forms>
+    title: <Entity> by status
     source: entity:<entity>    # log | entity:<name> | sheet:<tab>
-    fields: [status, received_at]
-    aggregation: count by status   # count by <field> | count per week | last N | sum <field> by <field>
+    aggregation: count_by:status
+    order: <next integer>
+  - id: <name>-<entity>-latest
+    skill: <name>
+    section: <same block heading>
+    title: Latest <entities>
+    source: entity:<entity>
+    fields: [<id>, <title>, status, updated_at]   # what a row shows; the phone view stacks them
+    aggregation: list
+    links: [<url fields, e.g. source_link>]        # shown as icons in the row's Source cell
+    task_field: last_task_id                        # when the entity keeps the run that last touched it
     order: <next integer>
 ```
+
+To make rows traceable, the entity should carry a `*_link` field for its
+source and, when runs update it, a `last_task_id` field (propose both in the
+data-schema intake when the panel is wanted). Keep `fields` to 4-8 short
+columns: on phones each row becomes a card of label/value lines.
 
 Set `metadata.dashboard` to the panel id (first panel if several). Note in the
 result that `/sync-mirror` must republish the dashboard.
