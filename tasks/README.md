@@ -34,6 +34,23 @@ and `.github/workflows/task-*.yml`. It:
 `/manage-task` also lists tasks, disables them (`enabled: false` plus
 unloading the runner) and removes them.
 
+## Tasks that belong to an agent
+
+An agent (`agents/<name>/`, `.claude/rules/agents.md`) owns its task: the task
+is the agent's "when". `/manage-agent` calls `/manage-task` for it, so you do
+not write these by hand. Extra fields, all optional:
+
+- `agent: <name>`: the agent the task belongs to. Its prompt is
+  `/<skill> agent=<name>`.
+- `trigger.type`: `schedule` (default), `poll` (a schedule plus a check for
+  new work) or `event`; `trigger.event` names the event (a workflow event on
+  `github-actions`; `pull_request`, `release`, `issue` or `api` on `cloud`).
+- `exec: script` with `script: agents/<name>/scripts/run.py` and `env`: the
+  runner runs `python3 <script>` with no model. `env` lists secret names only.
+  Not available on `cloud` (a cloud run always starts a Claude session).
+- A new agent's task is written with `enabled: false`. Turning the agent on
+  renders and loads the runner.
+
 ## Runners
 
 | Runner | Template | Rendered to | Loaded by |
@@ -42,6 +59,9 @@ unloading the runner) and removes them.
 | `github-actions` | `runners/github-actions.yml.tmpl` | `.github/workflows/task-<name>.yml` | GitHub, once pushed to the default branch; needs the `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`) secret |
 | `cloud` | `runners/cloud-task.prompt.tmpl` | printed text | the titular, with `/schedule` in the Claude app; the returned id goes into `cloud_task_id` |
 | `manual` | none | nothing | the titular runs the command below |
+
+Script tasks (`exec: script`) use `runners/github-actions-script.yml.tmpl`
+and `runners/launchd-script.plist.tmpl` instead.
 
 Rendering is plain placeholder substitution. The placeholders, the cron to
 launchd mapping and the exact command are in

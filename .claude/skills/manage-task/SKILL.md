@@ -3,7 +3,9 @@ name: manage-task
 description: >-
   Create, update, list, disable or remove recurring tasks: a schedule that runs
   exactly one existing skill unattended (launchd on this Mac, GitHub Actions,
-  a Claude cloud scheduled task, or manual). Use when the titular says "run X
+  a Claude cloud scheduled task, or manual). A task may belong to an agent
+  (agents/<name>/) and then may run the agent's script instead of a skill, and
+  its trigger may be a GitHub or external event as well as a schedule. Use when the titular says "run X
   every morning", "schedule this skill", "make this weekly", "stop the daily
   job", "what runs on a schedule?", or wants to change a task's time, runner,
   args or permissions. The only skill allowed to write under tasks/ and
@@ -24,14 +26,17 @@ log line and the ops commit to main-assistant's own `/close-run`.
 
 Owns `tasks/<name>.yaml`, the rendered runners (`tasks/runners/out/`,
 `~/Library/LaunchAgents/<label>.plist`, `.github/workflows/task-<name>.yml`)
-and the cloud-task instructions. A task decides only when a skill runs; it
-never carries logic.
+and the cloud-task instructions. A task decides only when a skill (or, for an
+agent's task, a script) runs; it never carries logic. Beyond the fields of
+`tasks/example.yaml.disabled` it may carry `agent` (the agent it belongs to),
+`trigger` (`type` schedule | poll | event, `event`), `exec` (`skill` default |
+`script`), `script` and `env` (secret NAMES only).
 
 ## Not in scope
 
 Editing skills (call `/manage-skill`), running a skill now (the titular or
-main-assistant does that), and creating the cloud task itself (only the
-titular can, with `/schedule`).
+main-assistant does that), and creating the cloud task itself unless the
+session has a tool for it and the titular confirmed (otherwise `/schedule`).
 
 ## Context
 
@@ -43,9 +48,20 @@ titular can, with `/schedule`).
   the cron to launchd mapping, launchctl commands.
 - Templates: `tasks/runners/launchd.plist.tmpl`,
   `tasks/runners/github-actions.yml.tmpl`,
-  `tasks/runners/cloud-task.prompt.tmpl`.
+  `tasks/runners/cloud-task.prompt.tmpl`; for `exec: script`
+  `tasks/runners/github-actions-script.yml.tmpl` and
+  `tasks/runners/launchd-script.plist.tmpl`.
+- `.claude/rules/agents.md`: when a task belongs to an agent.
 
 ## Procedure: create or update
+
+**Called by `/manage-agent`** (inputs `agent=<name>`, the values of the plan's
+`## Task` section, `enabled`, `commit=parent`): ask nothing. Write the YAML
+with the new fields (`agent`, `trigger`, `exec`, `script`, `env`; the prompt
+args are `agent=<name>`). With `enabled=false` write the YAML only: render
+and load no runner. With `commit=parent` do not commit. Enabling later is an
+update with `enabled=true`, which renders and loads as usual. Validation
+below still applies.
 
 1. **Parse the request**: target skill, cadence, runner, args. A task name is
    lowercase letters, digits and hyphens, short and describing the cadence and
@@ -54,7 +70,10 @@ titular can, with `/schedule`).
 2. **Validate the skill**: `.claude/skills/<skill>/SKILL.md` must exist. If
    it does not, say so and stop. Tasks never carry logic, so do not write
    the procedure into the task; ask the titular whether to create the skill
-   with `/manage-skill` first, then come back.
+   with `/manage-skill` first, then come back. Also validate: `exec: script`
+   only with `agent` set, `script` under `agents/<agent>/scripts/` and
+   existing, runner not `cloud`; a cloud schedule at most hourly;
+   `trigger.type: event` only with runner `github-actions` or `cloud`.
 3. **Ask once for what is missing**, in a single AskUserQuestion with up to
    four questions, offering defaults:
    - runner: `launchd` (default on this Mac), `github-actions`, `cloud`, `manual`;
@@ -70,7 +89,10 @@ titular can, with `/schedule`).
    unless already set, and a one-line `notes`.
 5. **Render the runner** by reading the template and replacing the
    placeholders with Write (no external tooling), following
-   `references/render.md`. The prompt is `/<skill> <args>`.
+   `references/render.md`. The prompt is `/<skill> <args>`. `exec: script`
+   uses the script templates and runs `python3 <script>`, no prompt.
+   `trigger.type: event` on github-actions renders the `on:` block from
+   `trigger.event` instead of `schedule`.
    - `launchd`: write `tasks/runners/out/<name>.plist` (gitignored), run
      `plutil -lint` on it, then copy and load it with the commands in
      `references/render.md` (`mkdir -p` the log folder, `launchctl bootout`
@@ -81,9 +103,12 @@ titular can, with `/schedule`).
      `ANTHROPIC_API_KEY` repository secret (or `CLAUDE_CODE_OAUTH_TOKEN`,
      made with `claude setup-token`) and that the workflow only runs after
      it is pushed to the default branch. Never read or write the secret.
-   - `cloud`: fill `cloud-task.prompt.tmpl` and print it in the reply. Ask the
+   - `cloud`: fill `cloud-task.prompt.tmpl` and print it in the reply; it
+     names the trigger type (schedule, GitHub event or API call). Ask the
      titular to run `/schedule` with it and paste back the id; when they do,
-     store it in `cloud_task_id` (an update run).
+     store it in `cloud_task_id` (an update run). If the session has a tool
+     that creates cloud scheduled tasks, create it directly once the titular
+     confirmed, and store the returned id in `cloud_task_id`.
    - `manual`: nothing to render; print the command from "Run by hand".
 6. **Test honestly.** There is no dry-run flag. For launchd, offer to fire
    it once now with `launchctl kickstart -k gui/$(id -u)/<label>` and read
@@ -147,4 +172,4 @@ a task file, a workflow or the log. Rendered plists stay out of git.
 
 `skill=manage-task`, `trigger=chat`, summary like
 `create daily-help-tech (launchd, 0 9 * * 1-5) -> /exec-it-support-solve-help-tech-questions`
-followed by JSON `{"task":"<name>","action":"create|update|disable|remove|list","runner":"<runner>","loaded":true|false}`.
+followed by JSON `{"task":"<name>","action":"create|update|disable|remove|list","runner":"<runner>","loaded":true|false,"agent":"<name>|null","exec":"skill|script"}`.

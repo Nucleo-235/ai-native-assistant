@@ -108,3 +108,43 @@ Needs you: review the 11 new answers and send the form.
 - **Connector absent.** `open-run` reports `mirror-only`; `close-run` writes
   the mirror line with `pending_sync=true` and a copy in `ops/pending/`;
   the next online `open-run` or `/sync-mirror` appends it to the Sheet.
+
+## An agent, from offer to first run
+
+Example: `exec-finance-reconcile-invoices` ran from chat four Mondays in a row.
+
+1. **Detect.** In the fourth run's end round, main-assistant reads
+   `detect.py`'s report: the skill ran from chat four times in 30 days, always
+   on a Monday. The worker's `automation_hint` says the same.
+2. **Offer.** One extra question in the approval round (no `[gate:]`, not an
+   approval): `Build agent` / `Later` / `Never for this skill`. The titular
+   picks `Build agent`; the answer goes to `ops/agent-offers.jsonl`.
+3. **Intake.** `/manage-agent` runs inline and asks only what is open: the
+   trigger is every Monday 08:00, the process is the existing skill, the
+   output lands in `inbox`, the volume is about 40 invoices.
+4. **Plan.** The `agent-planner` subagent (design tier) writes
+   `agents/weekly-invoice-reconcile/plan.md` and returns a short block with
+   plan A (AI-full: the skill on a schedule, every run costs tokens) and
+   plan B (deterministic-first: a script matches invoices to bank lines, the
+   model only reads the mismatches).
+5. **Choice.** One question with both plans side by side: cost per run, build
+   effort, credentials, review load. The titular picks B, mode `hybrid`. The
+   pick also approves the skill intake the plan proposes.
+6. **Build.** The `agent-builder` subagent (standard tier) writes the
+   scripts. `manage-agent` calls `/manage-skill` and `/manage-task`
+   pre-answered, runs `validate.py`, and makes one commit,
+   `agent(weekly-invoice-reconcile): ...`, on branch `agent/weekly-invoice-reconcile`,
+   with a pull request.
+7. **Draft.** The agent is `status: draft` and its task is `enabled: false`.
+   The reply says what was built and that nothing runs yet.
+8. **Turn it on.** Later the titular says "turn it on in shadow". That is a
+   new request: `/manage-agent` sets `status: shadow` and enables the task.
+   Outputs go to `inbox` for review only.
+9. **First run.** Monday 08:00 the script collects the data, finds work and
+   calls `claude -p "/exec-finance-reconcile-invoices agent=weekly-invoice-reconcile ..."`.
+   The skill run writes the single log line (`trigger=task`). Anything
+   external, such as emailing a supplier, becomes an inbox row with
+   `status=manual`.
+10. **Move to active.** After a few clean weeks the titular asks for
+    `active`. `manage-agent` updates the status and the agent keeps running;
+    pause or retire is the same kind of request.

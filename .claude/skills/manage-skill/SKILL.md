@@ -6,10 +6,11 @@ description: >-
   change to how a skill works, its model/effort, data model, storage or
   dashboard panel, or indexing a skill installed outside the repo. Use when
   main-assistant finds no skill for a request, when the titular says "create
-  an agent/skill/assistant for X", "from now on do Y this way", "change how Z
+  a skill/assistant for X", "from now on do Y this way", "change how Z
   works", "stop storing W", "add a panel for V", or when a worker proposal is
   accepted. The ONLY skill allowed to write under .claude/skills/. Not for
-  recurring schedules (manage-task) or running the work itself.
+  agents with a trigger (manage-agent), recurring schedules (manage-task) or
+  running the work itself.
 metadata:
   kind: system
   requires: [google-sheets, google-drive]
@@ -23,7 +24,9 @@ hooks or templates: those are boilerplate maintenance (`!maintenance` or
 `ASSISTANT_GUARD=off`).
 
 Inputs: `request` (item text from main-assistant, the titular's message, or
-an accepted worker proposal) and optional `parent_task_id`.
+an accepted worker proposal) and optional `parent_task_id`. Optional, all sent
+by `/manage-agent`: `agent=<name>`, `intake=pre-approved` with `plan=<path>`,
+`commit=parent`.
 
 ## Procedure
 
@@ -69,7 +72,10 @@ given). Read `config/assistant.yaml` (`prefix`, `language`, `storage.default`,
 
 ### 5. Intake (one AskUserQuestion call)
 
-Ask exactly the four questions of `references/intake.md` in one call, in the
+With `intake=pre-approved`: read only the `## Skill intake` section of the
+plan file, apply it as the four answers, do not call `AskUserQuestion`.
+
+Otherwise ask exactly the four questions of `references/intake.md` in one call, in the
 titular's `language`: (a) model/effort, (b) data model, (c) storage per
 entity, (d) dashboard. Apply the answers; if (b) changed the entity set, ask
 the follow-up storage question the reference describes.
@@ -84,6 +90,18 @@ the follow-up storage question the reference describes.
 3. `references/*.md` as drafted.
 4. Function skill: add a line to the role skill's `## Function skills`:
    `- /<name>: <one-line when to use>`.
+5. With `agent=<name>`: set `metadata.agent: <name>` and append this section:
+
+```
+## Agent runs
+
+Invoked with `agent=<name>`: read `agents/<name>/agent.yaml` first. Follow its
+`status` (`shadow`: every output goes to `output.lands_in` for review, and
+nothing is written outside `ops/`, `data/` and the central Sheet) and its
+`steps` (run each `kind: script` step with the agent's scripts; do the
+`kind: ai` steps yourself). Unattended: approval-level actions become inbox
+rows with `status=manual`.
+```
 
 ### 7. Create storage
 
@@ -126,7 +144,8 @@ result that `/sync-mirror` must republish the dashboard.
 - [ ] Frontmatter has `name`, `description`, `model` (haiku|sonnet|opus|fable),
       `effort` (low|medium|high|xhigh|max), `metadata.kind` (role|function),
       `prefix`, `role`, `function` (function skills only), `tier`, `context`,
-      `storage`, `dashboard`, `requires`.
+      `storage`, `dashboard`, `requires`; `metadata.agent` is optional (`none` or
+      an existing `agents/<name>/`).
 - [ ] First body line is exactly
       `Run protocol: start with /open-run (role: <role>), end with /close-run.`
 - [ ] Every entity in `data-schema.yaml` has a matching key in
@@ -145,6 +164,8 @@ Invoke `/sync-mirror` with `step=projection` so the `skills` tab and
 so in the summary (`"projection":"pending"`).
 
 ### 12. Commit
+
+With `commit=parent`: skip; the caller commits the skill with the agent.
 
 Stage `.claude/skills/<name>/` (and the role skill if touched),
 `ops/contexts/<role>.md`, `dashboard/panels.yaml`, `config/assistant.yaml` if

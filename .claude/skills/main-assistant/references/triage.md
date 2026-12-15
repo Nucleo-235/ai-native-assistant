@@ -1,7 +1,8 @@
 # Triage (main-assistant step 2)
 
 Goal: turn one message into a list of items, each owned by exactly one skill
-or answered directly. Triage is read-only: Glob and Read only.
+or answered directly. Triage is read-only: Glob and Read only, plus the one
+Bash call of § 5 (the automation signal).
 
 ## 1. Split into items
 
@@ -27,7 +28,8 @@ item). Keep the titular's own words for each item; they go verbatim into the
 | Item type | Skill |
 |---|---|
 | record or revoke a decision | `/record-decision` |
-| create or change a skill, agent, role, procedure | `/manage-skill` |
+| create or change a skill, role, procedure | `/manage-skill` |
+| build, change, turn on, pause or retire an agent; automate a task on a trigger ("every Monday", "whenever X arrives") | `/manage-agent` |
 | create, change, pause a recurring task or routine | `/manage-task` |
 | process the inbox | `/process-inbox` |
 | reconcile Sheet and `ops/`, republish the dashboard, push | `/sync-mirror` |
@@ -39,6 +41,9 @@ item). Keep the titular's own words for each item; they go verbatim into the
    then delegate to that **role skill**, which calls the external skill. An
    external skill that fits but is not indexed: outcome `not_covered`, and
    `/manage-skill` indexes it in the matching role skill (no duplicate).
+
+"Create an agent for X" with no trigger in sight still goes to
+`/manage-agent`, which hands it to `/manage-skill` when there is no trigger.
 
 ## 3. Match
 
@@ -62,18 +67,33 @@ A one-off request in a covered area is `covered` by the role skill; do not
 create a function skill for it. If the worker later proposes one, it shows up
 under `Needs you:`.
 
-## 5. Output
+## 5. Automation signal
+
+For each item:
+
+1. Trigger words in the item's text ("every Monday", "whenever X arrives",
+   "toda semana", "sempre que") give `trigger_hint` and confidence `trigger`.
+2. ONE Bash call for all covered function skills of this request:
+   `python3 .claude/skills/manage-agent/scripts/detect.py --skills <a,b>`.
+   It prints one JSON line per candidate and nothing when there is none; it
+   already excludes skills that have an agent or were answered `never`.
+3. Nothing else. Do not read the log yourself.
+
+This is the only Bash call triage makes.
+
+## 6. Output
 
 Keep an internal list, e.g.:
 
 ```json
 [
   {"text": "Fill the Acme security form", "outcome": "covered",
-   "skill": "exec-compliance-answer-questionnaire", "depends_on": null},
+   "skill": "exec-compliance-answer-questionnaire", "depends_on": null,
+   "automation": {"confidence": "trigger", "hint": "weekly-mon"}},
   {"text": "Register that we decided mandatory SSO", "outcome": "covered",
-   "skill": "record-decision", "depends_on": null},
+   "skill": "record-decision", "depends_on": null, "automation": null},
   {"text": "How many forms are open?", "outcome": "covered",
-   "skill": "exec-compliance", "depends_on": null}
+   "skill": "exec-compliance", "depends_on": null, "automation": null}
 ]
 ```
 

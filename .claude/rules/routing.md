@@ -53,7 +53,8 @@ prepare it and return it in pending_approvals; return one of the result blocks b
   - `RESULT:` followed by what was done, the plan with each step's level and
     outcome, what was recorded (with the log `task_id`), assumptions made,
     `pending_approvals` (prepared actions waiting for an OK), and what still
-    depends on the titular. Exact shape in `.claude/agents/worker.md`.
+    depends on the titular, and `automation_hint` when the run repeats a
+    process that could have a trigger (`.claude/rules/agents.md`). Exact shape in `.claude/agents/worker.md`.
   - `NEEDS_INPUT:` followed by one question, only when the answer changes the
     whole plan (`.claude/rules/autonomy.md`). The worker has not closed the
     run. main-assistant asks the titular and re-delegates with the same
@@ -62,8 +63,8 @@ prepare it and return it in pending_approvals; return one of the result blocks b
     that skill with a new `task_id` and logs the hop in its own summary.
 
 System skills run inline via `Skill(...)` because they need
-`AskUserQuestion`: `manage-skill`, `manage-task`, `record-decision`,
-`process-inbox`, `sync-mirror`, `setup-assistant`.
+`AskUserQuestion`: `manage-skill`, `manage-task`, `manage-agent`,
+`record-decision`, `process-inbox`, `sync-mirror`, `setup-assistant`.
 
 ## When nothing covers the request
 
@@ -77,15 +78,18 @@ System skills run inline via `Skill(...)` because they need
    dashboard).
 3. Delegate to the new skill in the same turn.
 
+A request for an agent or an automation goes to `manage-agent`, which calls
+`manage-skill` itself when the process has no skill yet.
+
 ## Hooks that enforce this
 
 | Hook | Event | Effect |
 |---|---|---|
 | `session-start.sh` | SessionStart | Clears guard state on startup/clear; injects config summary and the R1/R2 reminder |
-| `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list; records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
+| `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list (a subagent report or a background-task notice is not a new turn: it leaves the list as is); records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
 | `mark-skill.sh` | PostToolUse(Skill) | Records the invoked skill |
 | `approval-mark.py` | PostToolUse(AskUserQuestion) | Writes a short-lived approval token when the titular answers `Approve` to a `[gate:<task_id>]` question (R10) |
-| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/` and `tasks/` unless `manage-skill`/`manage-task` ran; in the assistant repo allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); in code repos allows them to a running skill with a fresh `[gate]` approval, on a non-protected branch, never forced (`code_repo_git`); everything skipped under `!maintenance` |
+| `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/`, `tasks/` and `agents/` unless `manage-skill`/`manage-task`/`manage-agent` ran; in the assistant repo allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); in code repos allows them to a running skill with a fresh `[gate]` approval, on a non-protected branch, never forced (`code_repo_git`); everything skipped under `!maintenance` |
 
 State file: `${TMPDIR:-/tmp}/ai-native-assistant/<session_id>.state`.
 `ASSISTANT_GUARD=off` bypasses the guard for the session and `!maintenance`

@@ -14,6 +14,7 @@ and in `ops/`.
     │                   │  inline                                        │
     │                   ├─▶ manage-skill / manage-task / record-decision  │ open-run … close-run
     │                   │                                                │
+ agents/<name> ─ skill + trigger ─▶ tasks/*.yaml  (manage-agent)         │
  tasks/*.yaml ──claude -p "/<skill>"────────────────────────────────────▶┘
                                                                          │
                     ┌────────────────────────────────────────────────────┤
@@ -53,11 +54,21 @@ and in `ops/`.
    `manage-task` renders a launchd job, a GitHub Actions workflow or the text
    for a cloud scheduled task. Cloud runs have the account's connectors; local
    headless runs (launchd, CI) are mirror-first and the next
-   chat run flushes them to the Sheet.
+   chat run flushes them to the Sheet. A task that belongs to an agent may run
+   one script instead of a skill prompt.
 7. **Dashboard.** `dashboard/index.html` is published once as a Claude
    artifact and reads the Sheet live. `dashboard/panels.yaml` lists extra
    panels per skill; `sync-mirror` flags when a republish is due.
-8. **Guard.** Four hooks enforce R1, R2, R6, R7 and R9 mechanically. The
+8. **Agents.** An agent is one skill, one trigger and one runtime, kept in
+   `agents/<name>/` (`agent.yaml`, `plan.md`, `scripts/`). Only the system
+   skill `manage-agent` writes there. It runs inline, asks the intake
+   question, has the `agent-planner` subagent compare at least two plans (AI-
+   full and deterministic-first), lets the titular pick, and has the
+   `agent-builder` subagent build the pick: a function skill (via
+   `manage-skill`), a task (via `manage-task`) and, in `hybrid` and
+   `deterministic` modes, scripts that log with `agents/_lib/runlog.py`. It
+   builds to `draft`; the titular turns the trigger on.
+9. **Guard.** Four hooks enforce R1, R2, R6, R7, R9 and R11 mechanically. The
    guard is per turn: each user prompt resets it, each `Skill` call opens it.
 
 ## Why these choices
@@ -71,6 +82,10 @@ and in `ops/`.
 - **Model and effort per skill.** Most operational work does not need the
   largest model. The skill declares what it needs once; the orchestrator
   applies it on every delegation.
+- **Two plans before any agent.** AI-full is fast to build and costs tokens
+  on every run. Deterministic-first costs more to build and needs its own
+  credentials, since scripts cannot use the account's connectors. The titular
+  picks with both in front of them.
 - **Hooks, not just instructions.** "Always go through the assistant" holds
   only if the harness refuses the alternative.
 - **One log line per run.** Reporting, the dashboard and the "was it worth

@@ -55,3 +55,34 @@ connectors are available there, so cloud runs write to the Sheet directly.
 **How do I see what the assistant did this week?**
 Open the dashboard artifact (URL in `config/assistant.yaml`), or read
 `ops/log/<YYYY-MM>.jsonl`, or filter the `log` tab of the Sheet.
+
+**Agent, skill, task, subagent: what is the difference?**
+A skill is a procedure. A task is a schedule that runs one skill (or one
+script). An agent is a skill plus a trigger plus a runtime, with a design
+record (`agents/<name>/plan.md`) and a lifecycle. A subagent (`worker`,
+`agent-planner`, `agent-builder`) is how the assistant delegates; it is not
+something the assistant delivers.
+
+**Why does the assistant offer to build an agent, and how do I stop it?**
+When a function skill you run from chat repeats and shows a trigger (every
+Monday, whenever a file arrives), main-assistant asks once, at the end of the
+request: `Build agent` / `Later` / `Never for this skill`. `Never for this
+skill` is final; `Later` asks again only after more runs and some days. The
+thresholds are `agents.detect` in `config/model-policy.yaml`.
+
+**Why two plans?**
+AI-full is quick to build and costs tokens on every run. Deterministic-first
+costs more to build and needs its own credentials, but runs for little or
+nothing. You pick with both in front of you, so the cost is a choice and not
+a surprise.
+
+**Why does the deterministic plan ask for credentials?**
+A script runs without Claude, so it cannot use the account's connectors. It
+needs its own access. `agent.yaml` lists the names only; the values live in
+GitHub secrets or the local keychain, never in the repository.
+
+**Can mail or chat trigger an agent?**
+Not as a push. Mail, chat and Sheets cannot call into the repository, so the
+agent uses a `poll` trigger: a schedule plus a cheap check against a
+watermark. Real events come from GitHub (pull requests, releases, issues,
+`repository_dispatch`) or from an API call that fires a cloud task.

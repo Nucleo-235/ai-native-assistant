@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse: deny any tool until a skill has been invoked this turn (R1/R2);
-deny edits to skills/tasks unless manage-skill/manage-task is running (R6/R7);
-limit git commit/push (R9: in the assistant repo only protocol skills and R10 checkpoints
+deny edits to skills/tasks/agents unless manage-skill/manage-task/manage-agent is running (R6/R7/R11);
+limit git commit/push (R9: in the assistant repo only protocol skills (incl. manage-agent) and R10 checkpoints
 on a non-ops branch; in code repos a running skill with a fresh titular approval, never
 on a protected branch, never forced).
 A turn opened with !direct skips the first check; !maintenance skips all of them.
@@ -18,8 +18,9 @@ import _lib  # noqa: E402
 ALWAYS_ALLOWED = {"Skill", "AskUserQuestion", "ExitPlanMode", "EnterPlanMode", "TodoWrite", "TodoRead",
                   "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "ToolSearch", "SubagentHandback"}
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
-PROTECTED = {"manage-skill": [".claude/skills/"], "manage-task": ["tasks/", ".github/workflows/task-"]}
-GIT_OWNERS = ("close-run", "manage-skill", "manage-task", "sync-mirror", "setup-assistant")
+PROTECTED = {"manage-skill": [".claude/skills/"], "manage-task": ["tasks/", ".github/workflows/task-"],
+             "manage-agent": ["agents/"]}
+GIT_OWNERS = ("close-run", "manage-skill", "manage-task", "manage-agent", "sync-mirror", "setup-assistant")
 
 
 def deny(reason):
@@ -126,7 +127,7 @@ if tool == "Bash":
             if not (checkpoints and running and on_work_branch and not bad_push):
                 deny(f"[ai-native-assistant] R9/R10: in the assistant repository, on "
                      f"'{branch or 'detached HEAD'}', commits and pushes happen only inside close-run, "
-                     f"manage-skill, manage-task, sync-mirror or setup-assistant. Checkpoint commits are "
+                     f"manage-skill, manage-task, manage-agent, sync-mirror or setup-assistant. Checkpoint commits are "
                      f"allowed from a running skill on a branch other than '{ops_branch}', never pushed to "
                      f"'{ops_branch}' or forced.")
             continue
