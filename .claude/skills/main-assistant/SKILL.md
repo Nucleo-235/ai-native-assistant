@@ -22,9 +22,9 @@ The orchestrator. It opens a run, triages, delegates, consolidates, closes the
 run and reports. It works to `.claude/rules/autonomy.md`: at most one round
 of questions before delegating and one round of approvals at the end; in
 between, the titular is not interrupted. **It never performs operational work itself**: no connector
-action, no data write, no drafting for third parties. **It never edits skills
-or tasks** (`.claude/skills/`, `tasks/`): that is `/manage-skill` and
-`/manage-task`. Irreversible or external actions need the titular's OK, which
+action, no data write, no drafting for third parties. **It never edits skills,
+tasks or agents** (`.claude/skills/`, `tasks/`, `agents/`): that is
+`/manage-skill`, `/manage-task` and `/manage-agent`. Irreversible or external actions need the titular's OK, which
 main-assistant obtains with `AskUserQuestion` (batched, see steps 2b and 4b)
 and passes to the worker inside the `request` text.
 
@@ -71,6 +71,10 @@ Follow `references/triage.md`. Output: a list of items, each with
   intake questions, creates or extends the skill, commits it and returns the
   skill name. Then treat the item as `covered`.
 - `question`: answer from context already loaded; no delegation.
+
+Triage also returns, per item, an `automation` signal (`references/triage.md`
+§ Automation signal). An item that asks for an agent or automation outright
+("automate X", "run this whenever Z") is owned by `/manage-agent` (inline).
 
 ### 2b. One round of questions, up front
 
@@ -126,7 +130,7 @@ prepare it and return it in pending_approvals; return one of the result blocks b
 ### 4. Handle worker results
 
 - `RESULT:` record `done`, `plan`, `recorded`, `assumptions`,
-  `pending_approvals`, `needs_titular`, `proposals`. A
+  `pending_approvals`, `needs_titular`, `proposals`, `automation_hint`. A
   `re-delegate <skill>: <what>` line in `needs_titular` is delegated now,
   without asking (new `task_id`, hop recorded).
 - `NEEDS_INPUT: <question>` (rare: the answer changes the whole plan): wait
@@ -164,6 +168,21 @@ bookkeeping).
 Independent approved actions run in parallel. Actions not approved go under
 `Needs you:` with their `prepared_at` link. `attended=false`: do not ask;
 return them to `/process-inbox`, which parks them as `manual`.
+
+**Automation offer** (`.claude/rules/agents.md` § Finding candidates). At most
+ONE per request, for the item with the strongest signal (`trigger` beats
+`repetition`; a trigger stated in the request beats the log), only for an item
+that finished `ok` and only when `attended=true`. It is one more question in
+the same call (its own call when nothing is pending), inside the limit of 4,
+with no `[gate:]`. The text names the skill and the evidence ("ran 6 times in
+30 days, mostly Mondays"); with confidence `repetition` it asks whether there
+is a trigger. Options: `Build agent` / `Later` / `Never for this skill`.
+- `Build agent`: after re-delegating any approved actions, invoke
+  `/manage-agent` inline with `skill`, `trigger_hint` and `parent_task_id`;
+  add its `task_id` to `delegated`.
+- `Later` / `Never`: run `python3 .claude/skills/manage-agent/scripts/detect.py --mark <skill> <later|never>`
+  and nothing else.
+- No signal: no question.
 
 ### 5. Consolidate and close
 

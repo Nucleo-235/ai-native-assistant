@@ -9,6 +9,10 @@ STATE_DIR = os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "ai-
 SKILL_PROMPT = re.compile(r"^\s*(?:execute\s+)?/([a-z0-9][a-z0-9-]*)", re.IGNORECASE)
 # Per-turn opt-outs typed by the titular at the very start of the prompt.
 OPT_OUT_PROMPT = re.compile(r"^\s*!(direct|maintenance)(?=\s|$)", re.IGNORECASE)
+# A subagent's report and a background-task notice arrive as prompts too. They continue the
+# turn the titular started, so they must not reset its state (they never add to it).
+CONTINUATION_PROMPT = re.compile(
+    r"^\s*(?:Another Claude session sent a message|<agent-message\b|\[Subagent hand-back\]|<task-notification>)")
 DIRECT = "#direct"            # guard open for the turn; skills/tasks paths and git stay guarded
 MAINTENANCE = "#maintenance"  # guard fully off for the turn (one-turn ASSISTANT_GUARD=off)
 

@@ -1,0 +1,69 @@
+# Script task runner for GitHub Actions (runner: github-actions, exec: script).
+# Rendered only by /manage-task into .github/workflows/task-NAME.yml.
+# Runs python3 on an agent script, no model, unless the agent is hybrid (then
+# the script calls claude -p itself, and the Claude block below is rendered).
+# Placeholders (name, on_block, claude_block, env_block, script, each written
+# inside double curly braces) are documented in
+# .claude/skills/manage-task/references/render.md. Replace only those exact
+# tokens; every GitHub expression that starts with a dollar sign stays as is.
+# A schedule must be in UTC (GitHub runs cron in UTC; tasks/NAME.yaml holds
+# local time) and at least 5 minutes apart.
+#
+# Secrets: only the names listed in `env` of the task are passed to the
+# script, as repository secrets. The Sheets connector is not available here,
+# so the script writes mirror-first: ops/ and ops/pending/, and the next chat
+# open-run (or /sync-mirror) flushes them to the Sheet.
+
+name: "task: {{name}}"
+
+on:
+{{on_block}}
+  workflow_dispatch: {}
+
+concurrency:
+  group: task-{{name}}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Hybrid agents only: installs Claude Code. Empty for deterministic ones.
+{{claude_block}}
+
+      - name: Configure git identity
+        run: |
+          git config user.name "assistant-task"
+          git config user.email "assistant-task@users.noreply.github.com"
+
+      - name: Run script
+        env:
+          PYTHONUNBUFFERED: "1"
+{{env_block}}
+        run: python3 {{script}}
+
+      - name: Commit and push ops/ and data/
+        if: always()
+        run: |
+          git add ops data 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "ops: task {{name}} run ${GITHUB_RUN_ID}"
+          fi
+          if [ -n "$(git log --oneline origin/${GITHUB_REF_NAME}..HEAD 2>/dev/null)" ]; then
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

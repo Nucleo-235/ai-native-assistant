@@ -24,6 +24,9 @@ between `free` and `implied`, it is `implied`. A connector write to a Sheet or
 Doc the request did not name is never `free`: only the central Sheet's own
 tabs are.
 
+Turning an agent's trigger on or off is never done on the assistant's own
+initiative: it is a request from the titular (`.claude/rules/agents.md`).
+
 ## Bookkeeping never blocks
 
 - A denied or failed Sheet write in `close-run` or `record-decision` goes to
@@ -55,6 +58,9 @@ tabs are.
   (a format, a file name, which of two sources to start with), the worker
   picks the reasonable option, records it under `assumptions:` in `RESULT`,
   and goes on.
+- **The agent offer** rides in the end round, at most one per request. It is
+  not an approval: no `[gate:]` tag, and nothing external happens on any
+  answer.
 - **`NEEDS_INPUT` is the exception.** Only when the answer changes the whole
   plan or no step can proceed without it (missing source with no
   alternative, contradictory instructions). It still carries one question.
@@ -105,8 +111,8 @@ own work mid-run as a checkpoint, under these conditions:
 - Subject: `ops: wip <task_id> <step>` (it starts with `ops:`, so close-run's
   push rule still applies).
 - Stage only paths this run wrote under `ops/` and `data/`, by name. Never
-  `git add -A`, never `.claude/skills/`, `tasks/`, rules or hooks (those go
-  through manage-skill, manage-task or `!maintenance`).
+  `git add -A`, never `.claude/skills/`, `tasks/`, `agents/`, rules or hooks (those go
+  through manage-skill, manage-task, manage-agent or `!maintenance`).
 - Push only the current branch (`git push -u origin HEAD`), never to the ops
   branch, never `--force`.
 - Best effort: if the index is locked (a parallel worker is committing) or
@@ -115,7 +121,7 @@ own work mid-run as a checkpoint, under these conditions:
 
 The route guard enforces the branch condition: a commit or push from a
 running skill is allowed on a non-ops branch; on the ops branch, or a push to
-it, only `close-run`, `manage-skill`, `manage-task`, `sync-mirror` and
+it, only `close-run`, `manage-skill`, `manage-task`, `manage-agent`, `sync-mirror` and
 `setup-assistant` may commit or push.
 
 ## Git in code repositories

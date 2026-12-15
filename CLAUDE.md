@@ -3,7 +3,7 @@
 This repository is an operational assistant, not a software project. One entry
 skill (`main-assistant`) receives every request, finds or creates the skill
 that owns it, and delegates the work to a subagent tuned for the task. Skills,
-recurring tasks, configuration, the operational mirror and the dashboard source
+recurring tasks, agents (a skill plus a trigger), configuration, the operational mirror and the dashboard source
 live here under version control. Live data (log, decisions, inbox, system)
 lives in the central Google Sheet named in `config/assistant.yaml`.
 
@@ -30,9 +30,10 @@ run inside a skill (the role skill, if nothing more specific fits).
 **R3. Delegation.** `main-assistant` never does operational work itself. It
 delegates `<prefix>-*` skills to the `worker` subagent with the `model` and
 `effort` declared in that skill's frontmatter. System skills (`manage-skill`,
-`manage-task`, `record-decision`, `process-inbox`, `sync-mirror`,
-`setup-assistant`) run inline, because they ask the titular questions and
-subagents cannot. A worker plans its run, does every step it may take alone,
+`manage-task`, `manage-agent`, `record-decision`, `process-inbox`,
+`sync-mirror`, `setup-assistant`) run inline, because they ask the titular
+questions and subagents cannot. `manage-agent` delegates planning and building
+to the `agent-planner` and `agent-builder` subagents. A worker plans its run, does every step it may take alone,
 prepares the ones that need approval and returns them in `pending_approvals`
 inside `RESULT`. It returns `NEEDS_INPUT: <question>` only when the answer
 changes the whole plan, or `RE-DELEGATE: <skill>`; main-assistant handles all
@@ -60,10 +61,11 @@ repository is private to the titular. The Sheet never holds it.
 `.claude/skills/`. Names are `<prefix>-<role>` (role skill) or
 `<prefix>-<role>-<function>` (function skill). The frontmatter contract in
 `.claude/rules/skills.md` is mandatory. Each skill keeps its data model in its
-own `data-schema.yaml`.
+own `data-schema.yaml`. A skill may belong to an agent (`metadata.agent`).
 
-**R7. Tasks.** A recurring task is a wrapper for exactly one skill. Its prompt
-is `/<skill> <args>` and nothing else (the guard also accepts an `Execute` prefix, but only the bare slash form expands the skill in `claude -p`). Tasks are defined in
+**R7. Tasks.** A recurring task is a wrapper for exactly one skill or, when it
+belongs to an agent in `hybrid` or `deterministic` mode, for exactly one script
+under `agents/<name>/scripts/`. A skill prompt is `/<skill> <args>` and nothing else (the guard also accepts an `Execute` prefix, but only the bare slash form expands the skill in `claude -p`). Tasks are defined in
 `tasks/<name>.yaml` and only `manage-task` edits them. Task runs log
 `trigger=task` and skip `main-assistant`, but the skill still runs the protocol.
 
@@ -74,7 +76,7 @@ answer in `dashboard/panels.yaml`.
 **R9. Git.** Only the top-level run commits, through `close-run` with
 `top_level=true`: main-assistant's own close in chat, a task run's close, or
 the close of a system skill the titular invoked directly (`/sync-mirror`,
-`/manage-task`...). Workers and skills called inline by another run pass
+`/manage-task`, `/manage-agent`...). Workers and skills called inline by another run pass
 `top_level=false`; they commit only as checkpoints (R10).
 These limits apply to the assistant's own repository. In a code repository
 the assistant works on (any other git repo, e.g. a Salesforce or app repo),
@@ -82,12 +84,12 @@ a running skill may commit and push a work branch once the titular approved
 it with a `[gate:<task_id>]` question; never on a protected branch
 (`main`, `master`...), never forced (`config/guard.json` `code_repo_git`).
 Commit subjects: `ops: ...`, `skill(<name>): ...`, `task(<name>): ...`,
-`chore: ...`. Two kinds of change, two paths: **operational** commits
+`agent(<name>): ...`, `chore: ...`. Two kinds of change, two paths: **operational** commits
 (`ops:`, `chore(setup):`) are pushed by `close-run` straight to
 `git.ops_branch` when `git.auto_push` is true, so cloud and task runs keep
-their history; **structural** changes (skills, tasks, rules, hooks, dashboard
-source) follow `git.structural_changes`, by default a branch and a pull
-request opened by `manage-skill` or `manage-task`.
+their history; **structural** changes (skills, tasks, agents, rules, hooks,
+dashboard source) follow `git.structural_changes`, by default a branch and a
+pull request opened by `manage-skill`, `manage-task` or `manage-agent`.
 
 **R10. Autonomy.** The titular is asked at most twice per request: one round
 of questions before delegating, one round of approvals at the end. In between
@@ -97,6 +99,19 @@ or `approval` (external or irreversible: prepare, keep working, ask once).
 With `git.checkpoint_commits`, any run may commit its own `ops/` and `data/`
 work as it goes (`ops: wip ...`), only on a branch other than
 `git.ops_branch`, never forced. Detail in `.claude/rules/autonomy.md`.
+
+**R11. Agents.** An agent is a skill that runs without the titular starting it:
+one skill (the standard process), one trigger and one runtime, kept in
+`agents/<name>/`. `main-assistant` offers one when a repeating function skill
+shows a trigger, at most once per request, in the end-of-run approval round;
+`Later` and `Never for this skill` are honored and it never nags. Only
+`manage-agent` writes under `agents/`. It plans at least two alternatives (AI-full
+and deterministic-first) with a higher-tier model, the titular picks, and a
+cheaper model builds the pick. The agent is built to `draft`; turning its
+trigger on is a separate request from the titular, never the assistant's own
+initiative. A script logs one line per run and never takes an `approval`
+action: it writes an inbox row with `status=manual`. Detail in
+`.claude/rules/agents.md`.
 
 **Escape hatch.** A prompt that starts with `!maintenance` turns the guard
 off for that turn only; `ASSISTANT_GUARD=off` in the environment turns it off
@@ -108,8 +123,8 @@ system skills), never for operational work.
 
 `.claude/settings.json` wires five hooks (`approval-mark.py` records titular approvals): the guard denies every tool except
 `Skill` until a skill has been invoked in the current turn, and denies edits
-under `.claude/skills/` and `tasks/` unless `manage-skill` or `manage-task` is
-running, and in the assistant repository allows git commit/push only to the
+under `.claude/skills/`, `tasks/` and `agents/` unless `manage-skill`,
+`manage-task` or `manage-agent` is running, and in the assistant repository allows git commit/push only to the
 protocol skills or as R10 checkpoints on a non-ops branch; in code
 repositories it allows them to a running skill after a fresh `[gate:<task_id>]`
 approval, on a non-protected branch, never forced. It reads the git commands
@@ -133,12 +148,15 @@ written in English. Replies to the titular follow `language` in
 | What | Where |
 |---|---|
 | Configuration | `config/assistant.yaml`, `config/model-policy.yaml` |
-| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant}` |
+| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant}` |
 | Role and function skills | `.claude/skills/<prefix>-*` |
 | Skill templates | `templates/skills/{role,function}/` |
 | Operational mirror | `ops/` (log, decisions, inbox, system, pending, contexts) |
 | Per-skill data | `data/<prefix>/<role>/[<function>/]` |
 | Recurring tasks | `tasks/*.yaml`, runners in `tasks/runners/` |
+| Agents | `agents/<name>/` (`agent.yaml`, `plan.md`, `scripts/`), helper `agents/_lib/` |
+| Agent template | `templates/agents/` |
+| Subagents | `.claude/agents/{worker,agent-planner,agent-builder}.md` |
 | Dashboard source | `dashboard/index.html`, `dashboard/panels.yaml` |
 | Sheet template | `templates/central-sheet.md` |
 | Docs | `docs/architecture.md`, `docs/protocol.md`, `docs/setup.md`, `docs/faq.md` |

@@ -7,7 +7,9 @@ Cloud scheduled tasks live in the Claude app, not in this repository, so
 1. In a Claude Code session, run /schedule and give it the following:
 
    Repository: {{repo_url}}
+   Trigger:    {{trigger_human}}
    Cadence:    {{schedule_human}}   (cron: {{schedule}}, {{timezone}})
+               (schedule triggers only; a cloud schedule runs at most hourly)
    Prompt (paste exactly, nothing before or after it):
 
 {{prompt}}
@@ -19,9 +21,10 @@ Cloud scheduled tasks live in the Claude app, not in this repository, so
 
 Notes
 - The prompt only invokes the skill; all logic lives in /{{skill}}.
-- The cloud run has no Google Sheets connector unless the cloud environment
-  provides one, so it writes to ops/ and ops/pending/ (pending_sync=true);
-  the next chat open-run or /sync-mirror flushes those rows to the Sheet.
+- The cloud run has the account's connectors by default, so it writes to the
+  Sheet directly. If the Sheets connector is missing or a write fails, rows
+  land in ops/ and ops/pending/ (pending_sync=true) and the next chat
+  open-run or /sync-mirror flushes them.
 - The skill's close-run commits ops/ and data/. Make sure the cloud
   environment is allowed to push to the repository, or its commits stay on
   the branch the cloud task creates.

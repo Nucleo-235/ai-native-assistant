@@ -8,7 +8,8 @@ the work to a subagent running the right model at the right effort. Every run
 leaves one log line in a Google Sheet and in this repository.
 
 Nothing runs outside a skill. Nothing runs without going through the
-assistant, except recurring tasks, which are thin wrappers around one skill.
+assistant, except recurring tasks, which are thin wrappers around one skill
+(or, for an agent, one script).
 
 ## What you get
 
@@ -18,6 +19,7 @@ assistant, except recurring tasks, which are thin wrappers around one skill.
 | Skill factory | `.claude/skills/manage-skill` | Creates/updates role and function skills; asks model, data model, storage and dashboard |
 | Run protocol | `.claude/skills/open-run`, `close-run`, `record-decision` | Config/context load, one log line per run, decisions |
 | Recurring tasks | `tasks/*.yaml`, `.claude/skills/manage-task` | One skill per task, rendered to launchd, GitHub Actions or a cloud task |
+| Agents | `agents/`, `.claude/skills/manage-agent` | A skill plus a trigger plus a runtime; two plans compared, built as a draft, turned on by you |
 | Mirror and history | `ops/` | Log, decisions, inbox, system and contexts, committed |
 | Reconciliation | `.claude/skills/sync-mirror` | Sheet <-> repo, skills projection, pending flush |
 | Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, skills |
@@ -57,6 +59,16 @@ assistant, except recurring tasks, which are thin wrappers around one skill.
 
    `manage-task` writes `tasks/daily-help-tech.yaml` and loads a launchd job
    that runs `claude -p "/exec-it-support-solve-help-tech-questions"`.
+6. Let it run by itself:
+
+   ```text
+   every Monday, reconcile the invoices without me
+   ```
+
+   `manage-agent` compares two plans (the skill on a schedule, or a script
+   that calls Claude only when there is work), you pick, and it builds the
+   agent as a draft. Nothing runs until you ask to turn it on. The assistant
+   also offers this once when a skill you run from chat keeps repeating.
 
 ## Naming
 
@@ -68,11 +80,13 @@ skill names, so the hyphenated form replaces `exec:compliance:answer-questionnai
 
 ## Rules
 
-`CLAUDE.md` holds the nine rules; `.claude/rules/` holds the detail. The short
+`CLAUDE.md` holds the eleven rules; `.claude/rules/` holds the detail. The short
 version: entry through `main-assistant`, execution only inside skills,
 delegation with the skill's declared model and effort, one log line per run,
 Sheet first and repo mirror second, skills edited only by `manage-skill`,
-tasks edited only by `manage-task`, commits only by the top-level run.
+tasks edited only by `manage-task`, agents (a skill plus a trigger) built
+only by `manage-agent` and turned on only by you, commits only by the
+top-level run.
 
 ## Documentation
 

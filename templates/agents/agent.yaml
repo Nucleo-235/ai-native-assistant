@@ -1,0 +1,29 @@
+# Agent definition. Copied by .claude/skills/manage-agent/scripts/scaffold.py
+# to agents/<name>/agent.yaml; only /manage-agent edits it afterwards.
+# Rules: .claude/rules/agents.md. No secrets, tokens or personal data here.
+name: {{name}}                     # lowercase-hyphen, cadence and job: weekly-ai-digest
+description: "{{description}}"     # one line: what it delivers and for whom
+skill: {{skill}}                   # the standard process: an existing function skill
+mode: {{mode}}                     # ai | hybrid | deterministic
+status: draft                      # draft | shadow | active | paused | retired
+trigger:
+  type: {{trigger_type}}           # schedule | poll | event | manual
+  schedule: "{{schedule}}"         # schedule and poll: cron, local time; "" otherwise
+  source: "{{source}}"             # poll: what is checked; event: the event name; "" otherwise
+  watermark: ""                    # poll only: data/agents/<name>/state.json
+task: {{task}}                     # tasks/<task>.yaml (written by /manage-task); null when manual
+runner: {{runner}}                 # cloud | github-actions | launchd | manual
+entrypoint: ""                     # hybrid and deterministic: agents/<name>/scripts/run.py
+steps: []                          # from the chosen plan, in order:
+                                   #   - {id: collect, kind: script, does: "...", uses: "..."}
+                                   #   - {id: draft, kind: ai, does: "...", why_ai: "..."}
+credentials: []                    # NAMES only, with where each lives:
+                                   #   - {name: EXAMPLE_API_TOKEN, where: github-secret}
+output:
+  lands_in: {{lands_in}}           # inbox | a data/ path | a Drive or Sheet link
+  review_load: "{{review_load}}"   # what the titular has to review, and how often
+guardrails:
+  external_actions: inbox-manual   # unattended runs never take approval actions (R4)
+plan: plan.md
+chosen_plan: {{chosen_plan}}       # A | B | C
+created: {{created}}               # YYYY-MM-DD

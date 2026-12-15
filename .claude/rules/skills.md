@@ -41,6 +41,7 @@ metadata:
     answer: {where: sheet, sheet_id: "<id>", tab: answers}
     documents: {where: drive, folder_id: "<id>"}
   dashboard: none        # none | <panel id from dashboard/panels.yaml>
+  agent: none            # none | <agent name>: the skill is the process of agents/<name>/
   status: active         # active | paused | retired (shown in the skills projection)
   requires: [google-sheets]   # connectors/tools the skill needs
 ---
@@ -62,6 +63,9 @@ the caller's model.
    personal data follows `data.sensitive_policy` (`.claude/rules/data.md`).
 6. `## What to log`: extra fields for the `summary` JSON, if any.
 7. Role skills add `## Function skills` (index) and `## Reused skills`.
+8. Optional `## Agent runs`: added by `manage-skill` when the skill belongs to
+   an agent (`metadata.agent`). It says how the skill behaves when invoked
+   with `agent=<name>`.
 
 ## data-schema.yaml
 

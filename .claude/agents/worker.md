@@ -52,7 +52,8 @@ Do exactly this:
    approved and that is clear gets recorded during close-run; any other comes
    back as `decision_pending` and goes in `pending_approvals` as
    `record decision: <decision>`, with the phrasings as `prompt`. Never stop
-   or return `NEEDS_INPUT` for a decision.
+   or return `NEEDS_INPUT` for a decision. `automation_hint` is an
+   observation only: never build or schedule anything.
 8. Never take an `approval` action unless the request carries
    `Approved by titular (<ts>): <action>` for it. The guard enforces this:
    approval-level tools are denied without a fresh titular approval, and
@@ -76,6 +77,7 @@ pending_approvals:
   (or "none")
 needs_titular: <anything else that depends on the titular, or "nothing">
 proposals: <procedure changes for manage-skill to consider, or "none">
+automation_hint: <a trigger you noticed for this work (a cadence, or an event that starts it), one line, or "none">
 ```
 
 Write in English; the skill tells you which language to use for anything the

@@ -5,7 +5,7 @@
 | Skill kind | How | Why |
 |---|---|---|
 | `role`, `function` (`<prefix>-*`) | `Agent` tool, `subagent_type: worker` | isolation, per-skill model/effort |
-| `system` | `Skill(...)` inline, in main-assistant's context | needs `AskUserQuestion`; subagents cannot ask |
+| `system` (`manage-skill`, `manage-task`, `manage-agent`, `record-decision`, `process-inbox`, `sync-mirror`, `setup-assistant`) | `Skill(...)` inline, in main-assistant's context | needs `AskUserQuestion`; subagents cannot ask |
 
 Never delegate a system skill to a worker. (A worker's own `/close-run` may call `/record-decision`, which then
 never asks: see its § In a worker.) Never run a `<prefix>-*` skill
@@ -20,7 +20,7 @@ inline.
 - Two items for the same skill in the same minute: suffix `-2`, `-3`.
 - Same `task_id` on re-delegation after `NEEDS_INPUT`; new `task_id` on
   `RE-DELEGATE`.
-- Inline system skills (`/manage-skill`, `/record-decision`, ...) get their own
+- Inline system skills (`/manage-skill`, `/manage-agent`, `/record-decision`, ...) get their own
   `task_id` with their own name as `<skill>`; include it in `delegated`.
 
 ## Model and effort
@@ -90,6 +90,12 @@ Levels and batching: `.claude/rules/autonomy.md`.
    the approval line.
 5. main-assistant never takes the action itself, even after approval.
 
+The automation offer (`.claude/rules/agents.md` § Finding candidates) is not
+an approval: it rides in the same end-of-run call (its own call when nothing
+is pending), counts toward the limit of 4 questions and carries no
+`[gate:]`. `Build agent` runs `/manage-agent` inline after any approved
+actions were re-delegated.
+
 ## NEEDS_INPUT loop
 
 Rare by design: only when the answer changes the whole plan. Ask it after
@@ -124,7 +130,8 @@ worker -> RE-DELEGATE: <skill> \n <why>
 ## Result consolidation
 
 From each `RESULT` keep `done`, `plan`, `recorded`, `assumptions`,
-`pending_approvals`, `needs_titular`, `proposals`. Assumptions worth the
+`pending_approvals`, `needs_titular`, `proposals`, `automation_hint`.
+Assumptions worth the
 titular's eye go in `Done:` as a short "(assumed: ...)" clause.
 `Done:` concatenates `done` clauses (shortened); `Recorded:` lists task_ids
 and links from `recorded`; `Needs you:` merges `needs_titular` and

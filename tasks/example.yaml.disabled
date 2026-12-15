@@ -18,4 +18,11 @@ allowed_tools:
   - "Bash(git *)"
   - "mcp__<sheets-server>__*"                    # sheets.mcp_server from config/assistant.yaml
 cloud_task_id: null                               # runner: cloud only; filled after /schedule returns the id
+agent: null                                       # agent name when the task belongs to an agent (agents/<name>/)
+trigger:                                          # optional; default is {type: schedule}
+  type: schedule                                  # schedule | poll | event
+  event: ""                                       # event only. github-actions: the workflow event (pull_request, issues, repository_dispatch...); cloud: pull_request | release | issue | api
+exec: skill                                       # skill | script
+script: ""                                        # exec: script only: agents/<agent>/scripts/run.py
+env: []                                           # exec: script only: NAMES of the secrets the script reads
 notes: "Weekday 09:00 sweep of the help-tech queue; irreversible replies go to the inbox as manual."

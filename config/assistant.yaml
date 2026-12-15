@@ -10,7 +10,7 @@ assistant:
   prefix: "<fill>"              # e.g. exec -> skills are exec-<role>[-<function>]
   titular: "<fill>"             # name and function of the person the assistant serves
   language: en                   # language of replies to the titular (e.g. pt-BR)
-  kit_version: "ai-native-assistant 0.1"
+  kit_version: "ai-native-assistant 0.2"
 
 sheets:
   spreadsheet_id: "<fill>"      # central Sheet (tabs: log, decisions, inbox, system, skills)

@@ -18,6 +18,7 @@ metadata:
   storage: {}            # one entry per entity of data-schema.yaml; {} when none
   dashboard: none        # none | <panel id from dashboard/panels.yaml>
   requires: []           # connectors/tools, e.g. [google-sheets, google-drive]
+  agent: none           # none | <agent name in agents/> (set by manage-agent)
 ---
 Run protocol: start with /open-run (role: {{role}}), end with /close-run.
 

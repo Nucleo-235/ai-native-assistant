@@ -36,3 +36,13 @@ heuristics:
 # session's model; keep its own reasoning effort at least "medium".
 orchestrator:
   effort_min: medium
+
+# Agents (R11, .claude/rules/agents.md). manage-agent plans with a higher
+# model and builds with a cheaper one; detection is a script.
+agents:
+  plan: design          # tier used for the agent-planner subagent
+  build: standard       # tier used for the agent-builder subagent
+  detect:
+    min_runs: 3         # chat runs of one function skill inside the window
+    window_days: 30
+    snooze_days: 30     # after "Later", wait this long and min_runs new runs

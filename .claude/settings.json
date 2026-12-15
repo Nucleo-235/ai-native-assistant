@@ -80,7 +80,12 @@
       "Bash(date *)",
       "Bash(mkdir -p ops/*)",
       "Bash(mkdir -p data/*)",
-      "Bash(python3 .claude/skills/close-run/scripts/push_ops.py *)"
+      "Bash(python3 .claude/skills/close-run/scripts/push_ops.py *)",
+      "Bash(python3 .claude/skills/manage-agent/scripts/detect.py *)",
+      "Bash(python3 .claude/skills/manage-agent/scripts/scaffold.py *)",
+      "Bash(python3 .claude/skills/manage-agent/scripts/validate.py *)",
+      "Write(agents/**)",
+      "Edit(agents/**)"
     ],
     "defaultMode": "acceptEdits"
   }
