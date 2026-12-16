@@ -15,7 +15,7 @@ plan (see "Worker plan" below).
 
 | Level | What | Behaviour |
 |---|---|---|
-| `free` | Reading, searching, analysis, investigation, drafts, tests and hypotheses; writes to `ops/`, `data/`, the central Sheet's `log`/`decisions`/`inbox`/`system`/`skills`/`agents` tabs and the mirror; checkpoint commits on a work branch (see Git); `ops:` commits by close-run. | Never asks. |
+| `free` | Reading, searching, analysis, investigation, drafts, tests and hypotheses; writes to `ops/`, `data/`, the central Sheet's `log`/`decisions`/`inbox`/`deliverables`/`system`/`skills`/`agents` tabs and the mirror; checkpoint commits on a work branch (see Git); `ops:` commits by close-run. | Never asks. |
 | `implied` | Reversible writes the request itself names or clearly implies: "atualiza a planilha X", "corrige o doc Y", "cria o rascunho no Drive", "publica como artifact privado". | Proceeds without asking. Records each write in `implied_writes` with the link to the previous version (Docs/Sheets version history, Drive revision, git commit), so it can be undone in one click. |
 | `approval` | External or irreversible actions: send a message or email, share or publish to others, delete or trash, pay, sign, create accounts, grant or revoke access, submit to a third party, push or merge to a shared system other than the assistant's own repo. | The worker does not stop. It prepares the action ready to run, finishes every other step, and returns it in `pending_approvals`. main-assistant asks once, at the end (or up front when the request names it). |
 

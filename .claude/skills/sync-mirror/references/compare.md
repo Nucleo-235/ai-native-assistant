@@ -36,6 +36,21 @@ empty cells to `""`.
   With a pending file, report `inbox differs: <ts> status sheet=<a> mirror=<b>`
   and change nothing.
 
+## deliverables (`deliverables!A:L` vs `ops/deliverables.jsonl`)
+
+- Tab missing in the Sheet: add it (`update_spreadsheet` addSheet, title
+  `deliverables`, then the header row from `templates/central-sheet.md`) and
+  report `deliverables tab created`.
+- Key: `deliverable_id`.
+- Sheet only: append the JSON line to `ops/deliverables.jsonl`. Report it.
+- Mirror only with `confidential: true`: expected (mirror-only by design);
+  not a divergence.
+- Mirror only, not confidential, no pending file: report
+  `deliverable missing in Sheet: <id>`.
+- In the Sheet while the mirror says `confidential: true`: report
+  `confidential deliverable in Sheet: <id>` (remove the Sheet row by hand).
+- Both, cells differ: report `deliverable differs: <id> (<columns>)`.
+
 ## Output
 
 A list of `<tab>: <kind>: <key>` lines, counted per tab, passed to close-run's

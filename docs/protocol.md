@@ -65,6 +65,7 @@ RESULT:
 done: drafted the Acme questionnaire (42 answers, 31 reused); document on Drive
 plan: 1 free ok; 2 free ok; 3 implied ok; 4 approval prepared
 recorded: exec-compliance-answer-questionnaire-20261204-1830-acme; log + data/.../form.jsonl + answers tab
+deliverables: acme-security-questionnaire | Acme security questionnaire 2026 | gdoc | https://docs.google.com/... | proposed | confidential=false
 assumptions: none
 pending_approvals:
   - action: send the filled form to Acme
@@ -78,6 +79,10 @@ proposals: none
 ## 6. main-assistant closes
 
 - `/close-run` for its own run with `top_level=true`, summary `Routed 1 item. {"delegated":["exec-compliance-answer-questionnaire-20261204-1830-acme"]}` and commit subject `ops: main-assistant main-assistant-20261204-1830-acme-sec`; close-run writes the log line and makes the single commit of `ops/` and `data/`.
+  It also passes the worker's `deliverables:` line, so close-run upserts
+  `acme-security-questionnaire` in the `deliverables` tab and
+  `ops/deliverables.jsonl` with `last_task_id` = the worker's task_id. Weeks
+  later, "open the Acme questionnaire" is found there first.
 - Replies, in the configured language:
 
 ```

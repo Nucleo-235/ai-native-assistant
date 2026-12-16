@@ -20,9 +20,9 @@ assistant, except recurring tasks, which are thin wrappers around one skill
 | Run protocol | `.claude/skills/open-run`, `close-run`, `record-decision` | Config/context load, one log line per run, decisions |
 | Recurring tasks | `tasks/*.yaml`, `.claude/skills/manage-task` | One skill per task, rendered to launchd, GitHub Actions or a cloud task |
 | Agents | `agents/`, `.claude/skills/manage-agent` | A skill plus a trigger plus a runtime (here or in another system); two plans compared, built as a draft, turned on by you |
-| Mirror and history | `ops/` | Log, decisions, inbox, system and contexts, committed |
+| Mirror and history | `ops/` | Log, decisions, inbox, key deliverables, system and contexts, committed |
 | Reconciliation | `.claude/skills/sync-mirror` | Sheet <-> repo, skills projection, pending flush |
-| Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, skills |
+| Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, key deliverables, skills |
 | Guard | `.claude/hooks/`, `.claude/settings.json` | Denies tools until a skill runs; protects skills and tasks |
 
 ## Quick start (10 minutes)

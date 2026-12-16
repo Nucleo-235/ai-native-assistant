@@ -1,7 +1,7 @@
 # Central Sheet template
 
 Create one Google Spreadsheet (suggested title: `<display_name> Central`) with
-the six tabs below, each with row 1 frozen and exactly these headers. The
+the seven tabs below, each with row 1 frozen and exactly these headers. The
 schema is fixed: skills never add columns; extra fields go as short JSON at
 the end of `summary`.
 
@@ -58,6 +58,20 @@ Never edit by hand.
 
 Written by `sync-mirror` from `agents/*/agent.yaml` and `ops/log/` with
 `project.py`. Never edit by hand.
+
+## Tab `deliverables`
+
+| deliverable_id | title | kind | skill | role | link | status | version | updated | related | last_task_id | confidential |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+- `kind`: artifact | repo-doc | gdoc | gslides | gsheet | claude-doc | other
+- `status`: proposed | confirmed | obsolete
+- `confidential`: always FALSE here; confidential rows live only in
+  `ops/deliverables.jsonl`
+
+One row per key deliverable, upserted by `deliverable_id` by `close-run`
+(`.claude/rules/data.md` § Deliverables rows). Feeds the dashboard's Key
+deliverables block.
 
 ## Creating it with the connector
 

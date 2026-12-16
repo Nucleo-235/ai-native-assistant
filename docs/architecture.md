@@ -19,7 +19,7 @@ and in `ops/`.
                                                                          │
                     ┌────────────────────────────────────────────────────┤
                     ▼                                                    ▼
-          Google Sheet (log, decisions, inbox, system, skills)     ops/ mirror + data/
+          Google Sheet (log, decisions, inbox, deliverables, ...)  ops/ mirror + data/
                     ▲                                                    │
                     └──────────────── sync-mirror ───────────────────────┘
                     ▼
@@ -80,8 +80,11 @@ review flags (generated `agents` tab, Agents section of the dashboard).
   tasks and the dashboard are code and benefit from history, diffs and
   templates. Log, decisions and inbox are rows people and the dashboard read
   live.
-- **No registry tab.** The list of skills is the filesystem. `sync-mirror`
-  writes generated `skills` and `agents` tabs only so the dashboard can show them.
+- **No skills registry tab.** The list of skills is the filesystem.
+  `sync-mirror` writes generated `skills` and `agents` tabs only so the
+  dashboard can show them. The one registry kept as data is `deliverables`:
+  key outputs (artifacts, documents, decks) the titular looks up again by a
+  short stable id, one row per deliverable, written by `close-run`.
 - **Model and effort per skill.** Most operational work does not need the
   largest model. The skill declares what it needs once; the orchestrator
   applies it on every delegation.

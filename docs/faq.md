@@ -56,6 +56,14 @@ connectors are available there, so cloud runs write to the Sheet directly.
 Open the dashboard artifact (URL in `config/assistant.yaml`), or read
 `ops/log/<YYYY-MM>.jsonl`, or filter the `log` tab of the Sheet.
 
+**How do I find a deliverable from weeks ago?**
+Ask for it by name or keyword ("open the pricing deck"). Key deliverables
+(artifacts, repo documents, Google Docs/Slides/Sheets, Claude Docs) are
+registered once, with a short stable id, in the `deliverables` tab and
+`ops/deliverables.jsonl`; main-assistant looks there first. Confidential ones
+live only in the mirror. The dashboard's Key deliverables block lists the
+latest.
+
 **Agent, skill, task, subagent: what is the difference?**
 A skill is a procedure. A task is a schedule that runs one skill (or one
 script). An agent is a skill plus a trigger plus a runtime, with a design
