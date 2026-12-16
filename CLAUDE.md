@@ -4,7 +4,7 @@ This repository is an operational assistant, not a software project. One entry
 skill (`main-assistant`) receives every request, finds or creates the skill
 that owns it, and delegates the work to a subagent tuned for the task. Skills,
 recurring tasks, agents (a skill plus a trigger), configuration, the operational mirror and the dashboard source
-live here under version control. Live data (log, decisions, inbox, system)
+live here under version control. Live data (log, decisions, inbox, system, key deliverables)
 lives in the central Google Sheet named in `config/assistant.yaml`.
 
 Read `config/assistant.yaml` first: it holds the assistant's display name, the
@@ -155,7 +155,8 @@ written in English. Replies to the titular follow `language` in
 | System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant}` |
 | Role and function skills | `.claude/skills/<prefix>-*` |
 | Skill templates | `templates/skills/{role,function}/` |
-| Operational mirror | `ops/` (log, decisions, inbox, system, pending, contexts) |
+| Operational mirror | `ops/` (log, decisions, inbox, deliverables, system, pending, contexts) |
+| Key deliverables registry | Sheet tab `deliverables`, mirror `ops/deliverables.jsonl` (`.claude/rules/data.md` § Deliverables rows) |
 | Per-skill data | `data/<prefix>/<role>/[<function>/]` |
 | Recurring tasks | `tasks/*.yaml`, runners in `tasks/runners/` |
 | Agents | `agents/<name>/` (`agent.yaml`, `plan.md`, `scripts/`, `external/`), helper `agents/_lib/` |

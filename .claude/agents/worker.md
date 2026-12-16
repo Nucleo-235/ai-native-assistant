@@ -60,13 +60,21 @@ Do exactly this:
    Sheets other than the central one and those declared by skills are
    read-only. A denial is not an error to work around: prepare the action
    and list it in `pending_approvals`.
-9. When done, return:
+9. **Key deliverables.** List each key deliverable this run produced or
+   changed (a published artifact, a repo document, a Google Doc/Slides/Sheet,
+   a Claude Doc the titular will come back to; `.claude/rules/data.md`
+   § Deliverables rows) in `deliverables:`. Reuse the id already in
+   `ops/deliverables.jsonl` for the same deliverable. Do not pass them to
+   your `/close-run`: main-assistant registers them. Not sure it is key: end
+   the line with ` ?` and main-assistant asks the titular.
+10. When done, return:
 
 ```
 RESULT:
 done: <what was done, two or three lines>
 plan: <step numbers with level and outcome, e.g. "1 free ok; 2 free ok; 3 implied ok; 4 approval prepared">
 recorded: <task_id>, <where the log line and data went, with links>
+deliverables: <one per line: <deliverable_id> | <title> | <kind> | <link> | <status> | confidential=<true|false>[ | related=<ids>][ ?], or "none">
 assumptions: <choices made without asking, or "none">
 implied_writes: <each reversible write outside ops/ and data/: target link + previous-version link, or "none">
 pending_approvals:

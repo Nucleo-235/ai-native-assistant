@@ -22,6 +22,7 @@
 #     limit: 20                      # optional, rows shown by `list` before "Show all" (default 20)
 #     order: 10                      # position among extra panels, ascending
 #     skill: exec-compliance         # owning skill: the block links its SKILL.md and data-schema.yaml
+#                                    # (optional: protocol blocks such as Key deliverables have none)
 #     section: Security forms        # optional; panels with the same section (default: same skill)
 #                                    # render as one block: count_by/latest panels form the at-a-glance
 #                                    # row, list panels the detail table under it. Clicking a bar
@@ -40,4 +41,21 @@
 # Entities with storage `repo` or `drive` cannot feed a panel until sync-mirror
 # mirrors them into a Sheet tab or DB collection.
 
-panels: []
+panels:
+  - id: deliverables-by-status
+    title: Key deliverables by status
+    source: sheet:deliverables
+    section: Key deliverables
+    fields: [status]
+    aggregation: count_by:status
+    order: 90
+  - id: deliverables-latest
+    title: Latest key deliverables
+    source: sheet:deliverables
+    section: Key deliverables
+    fields: [deliverable_id, title, kind, status, version, updated, skill]
+    links: [link]
+    task_field: last_task_id
+    aggregation: list
+    limit: 15
+    order: 91

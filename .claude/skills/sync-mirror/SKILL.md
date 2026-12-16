@@ -2,7 +2,7 @@
 name: sync-mirror
 description: >-
   Reconciles the central Google Sheet with the repo mirror ops/: flushes
-  ops/pending/, compares log, decisions and inbox and reports divergences,
+  ops/pending/, compares log, decisions, inbox and deliverables and reports divergences,
   regenerates the skills projection (ops/skills.yaml and the Sheet `skills`
   tab) from .claude/skills/<prefix>-* and the agents projection (ops/agents.yaml
   and the Sheet `agents` tab) from agents/*/agent.yaml, mirrors the system tab, flags when the
@@ -30,7 +30,7 @@ Comparison detail: `references/compare.md`.
    only), step 6 (mirror only) and steps 7 to 9,
    and report `Sheet not reachable: reconciliation skipped`.
 2. **Flush again** if open-run left files in `ops/pending/` (one attempt).
-3. **Compare log, decisions, inbox** per `references/compare.md`. Append Sheet
+3. **Compare log, decisions, inbox, deliverables** per `references/compare.md`. Append Sheet
    rows missing from the mirror to the mirror files. Never delete or rewrite
    Sheet rows here, and never push mirror-only rows to the Sheet unless they
    have a pending file (already flushed). List everything else as divergence.

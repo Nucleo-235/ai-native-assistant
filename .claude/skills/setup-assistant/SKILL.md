@@ -53,7 +53,7 @@ If the titular chose "create":
    `application/vnd.google-apps.spreadsheet`), or with the Sheets connector if
    it offers creation.
 2. With the Sheets connector `update_spreadsheet` (batchUpdate): rename the
-   default sheet to `log`; add sheets `decisions`, `inbox`, `system`, `skills`, `agents`;
+   default sheet to `log`; add sheets `decisions`, `inbox`, `system`, `skills`, `agents`, `deliverables`;
    freeze row 1 on each.
 3. Write the header rows from `templates/central-sheet.md` with
    `update_values` on `<tab>!A1` (`skills` and `agents` are generated: header

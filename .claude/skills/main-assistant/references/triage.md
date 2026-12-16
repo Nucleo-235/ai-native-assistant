@@ -1,8 +1,8 @@
 # Triage (main-assistant step 2)
 
 Goal: turn one message into a list of items, each owned by exactly one skill
-or answered directly. Triage is read-only: Glob and Read only, plus the one
-Bash call of § 5 (the automation signal).
+or answered directly. Triage is read-only: Glob, Grep and Read only, plus the
+one Bash call of § 5 (the automation signal).
 
 ## 1. Split into items
 
@@ -44,6 +44,24 @@ item). Keep the titular's own words for each item; they go verbatim into the
 
 "Create an agent for X" with no trigger in sight still goes to
 `/manage-agent`, which hands it to `/manage-skill` when there is no trigger.
+
+## 2b. Deliverables lookup
+
+When an item names a past output ("open the pricing deck", "where is the
+vision doc", "update the roadmap diagram"), Grep `ops/deliverables.jsonl`
+(case-insensitive) for the id, words of the title, or the link. The mirror
+holds every registered deliverable, confidential ones included; the Sheet
+tab does not. Prefer `confirmed` over `proposed`; skip `obsolete` rows unless
+asked, and follow their `related` to the replacement.
+
+- One hit, the item only asks to find or open it: outcome `question`; answer
+  with title, link, status and version.
+- One hit, the item asks to work on it: the row's `skill` is a strong
+  candidate in § 3, and `deliverable: <id> <link>` goes into the worker's
+  `context`.
+- Several hits: list them (pure find) or pick the newest `updated` and note
+  the assumption.
+- No hit: match normally; the owning skill searches its own sources.
 
 ## 3. Match
 

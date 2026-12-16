@@ -14,6 +14,7 @@ spreadsheet `sheets.spreadsheet_id` (written `<sid>`). Rules: `.claude/rules/dat
 | `system` | `system!A:B` | key, value |
 | `skills` | `skills!A:J` | name, kind, role, function, model, effort, storage, dashboard, last_run, status |
 | `agents` | `agents!A:L` | name, skill, mode, trigger, runner, status, plan, last_run, runs_30d, ok_30d, review_open, flag |
+| `deliverables` | `deliverables!A:L` | deliverable_id, title, kind, skill, role, link, status, version, updated, related, last_task_id, confidential |
 
 `skills` and `agents` are generated: only `sync-mirror` writes them (clear and
 rewrite, never append).
@@ -33,6 +34,22 @@ values are `""`, never omitted. Booleans are `true`/`false` (JSON) and
 
 1. `get_values` on `log!D:D`. Find the first index `i` whose value equals the task_id.
 2. Found: `update_values` on `log!A<i+1>:K<i+1>`. Not found: `append_values` on `log!A:K`.
+
+## Upsert by deliverable_id (deliverables)
+
+1. Merge first: take the existing line with this `deliverable_id` from
+   `ops/deliverables.jsonl` (or, if the mirror lacks it, the Sheet row).
+   Fields given now win; fields not given keep the old value. `version` not
+   given: old + 1 when the deliverable itself changed (new link, republish,
+   rewrite), old when only `status` or `related` changed, 1 for a new row.
+2. `confidential: true`: skip the Sheet (mirror only). If that id already
+   has a Sheet row (it was public before), leave it and report
+   `remove deliverable <id> from the Sheet` under `Needs you`.
+3. Otherwise `get_values` on `deliverables!A:A`; first index `i` equal to the
+   id. Found: `update_values` on `deliverables!A<i+1>:L<i+1>`. Not found:
+   `append_values` on `deliverables!A:L`.
+4. Mirror: replace the line with that id in `ops/deliverables.jsonl`, else
+   append (create the file if missing).
 
 ## Retry and failure
 
@@ -62,6 +79,8 @@ already exists (for example two decisions in one run), add a counter:
 
 `op` values:
 - `upsert` (log): match `key.task_id` as above.
+- `upsert` (deliverables): `key` is `{"deliverable_id"}`; match it as in
+  § Upsert by deliverable_id (step 3; the merge is already in `row`).
 - `append` (decisions, inbox): append the row.
 - `update` (decisions revocation): `key` is `{"date","skill","decision"}`; find the
   row with those three cells equal and rewrite it with `row`.
@@ -74,8 +93,8 @@ For each file in `ops/pending/*.json`, oldest `created` first:
    remaining files in place and report the count left.
 3. On success delete the file. If `tab` is `log`, rewrite the matching line of
    `ops/log/<YYYY-MM of row.ts>.jsonl` (same task_id) with `"pending_sync": false`.
-   `decisions` and `inbox` mirrors have no pending_sync field; deleting the file
-   is the whole state change.
+   `decisions`, `inbox` and `deliverables` mirrors have no pending_sync field;
+   deleting the file is the whole state change.
 
 ## Mirror files
 
@@ -87,6 +106,7 @@ For each file in `ops/pending/*.json`, oldest `created` first:
 | system | `ops/system.yaml` | flat `key: value` map |
 | skills | `ops/skills.yaml` | `skills:` list of objects with the 10 keys |
 | agents | `ops/agents.yaml` | written by `project.py` (`sync-mirror`), not by close-run |
+| deliverables | `ops/deliverables.jsonl` | one JSON object per line, the 12 keys in column order (`version` a number, `confidential` a JSON boolean); same deliverable_id replaces the line |
 
 Write JSONL lines with a single `\n` terminator and no trailing spaces. Create
 the file (and month file) if missing.

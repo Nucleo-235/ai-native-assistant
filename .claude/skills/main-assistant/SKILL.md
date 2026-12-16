@@ -72,6 +72,12 @@ Follow `references/triage.md`. Output: a list of items, each with
   skill name. Then treat the item as `covered`.
 - `question`: answer from context already loaded; no delegation.
 
+A request for a past deliverable by name or keyword ("open the X", "where
+is the Y deck"): triage looks it up in the registry first
+(`references/triage.md` § 2b). A hit for a pure find/open is a `question`
+answered with the link; for other items the row's id and link go into the
+worker's `context`.
+
 Triage also returns, per item, an `automation` signal (`references/triage.md`
 § Automation signal). An item that asks for an agent or automation outright
 ("automate X", "run this whenever Z") is owned by `/manage-agent` (inline).
@@ -129,7 +135,7 @@ prepare it and return it in pending_approvals; return one of the result blocks b
 
 ### 4. Handle worker results
 
-- `RESULT:` record `done`, `plan`, `recorded`, `assumptions`,
+- `RESULT:` record `done`, `plan`, `recorded`, `deliverables`, `assumptions`,
   `pending_approvals`, `needs_titular`, `proposals`, `automation_hint`. A
   `re-delegate <skill>: <what>` line in `needs_titular` is delegated now,
   without asking (new `task_id`, hop recorded).
@@ -169,6 +175,13 @@ Independent approved actions run in parallel. Actions not approved go under
 `Needs you:` with their `prepared_at` link. `attended=false`: do not ask;
 return them to `/process-inbox`, which parks them as `manual`.
 
+**Key deliverables.** Only for `deliverables` lines a worker ended with `?`
+(unsure whether it is key): one more question in the same call, no
+`[gate:]`, in `language` ("Register <title> as a key deliverable?"); several
+go in one multi-select question. Options `Register` / `Skip`. Clear lines are
+never asked about. `attended=false`: register none of the `?` lines and list
+them under `Needs you:`.
+
 **Automation offer** (`.claude/rules/agents.md` § Finding candidates). At most
 ONE per request, for the item with the strongest signal (`trigger` beats
 `repetition`; a trigger stated in the request beats the log), only for an item
@@ -201,6 +214,9 @@ question names the agent and the evidence; options `Re-plan` / `Later` /
 3. Invoke `/close-run` with `task_id=<orchestrator id>`, `status`, and
    `summary` = one English sentence followed by the JSON
    `{"delegated":["<task_id>", ...]}` (add `"hops":[...]` when any).
+   Pass `deliverables`: every line of the workers' `deliverables:` (minus
+   skipped `?` lines), each with `last_task_id` = that worker's `task_id`
+   and `skill`/`role` = its skill's; close-run upserts them.
    - `trigger=chat`: pass `top_level=true` and
      `commit_subject: ops: main-assistant <task_id>`; close-run commits
      `ops/` and `data/` once when `git.auto_commit` is true.
@@ -214,7 +230,7 @@ Exactly three lines, in `language`, no preamble, no extra lines:
 
 ```
 Done: <what was done, per item, one clause each>
-Recorded: <orchestrator task_id; delegated task_ids; links to data/decisions>
+Recorded: <orchestrator task_id; delegated task_ids; links to data/decisions; deliverable ids>
 Needs you: <approvals not given, answers, proposals, or "nothing">
 ```
 

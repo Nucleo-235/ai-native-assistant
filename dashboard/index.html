@@ -304,7 +304,7 @@ function el(tag, props, kids) {
   return n;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const TS_KEYS = ["ts", "date", "updated_at", "received_at", "created_at", "last_run"];
+const TS_KEYS = ["ts", "date", "updated_at", "updated", "received_at", "created_at", "last_run"];
 const tsOf = r => { for (const k of TS_KEYS) { const t = Date.parse(r[k] || ""); if (!isNaN(t)) return t; } return -Infinity; };
 const newestFirst = rows => [...rows].sort((a, b) => tsOf(b) - tsOf(a));
 const isTrue = v => /^(true|1|yes)$/i.test(String(v ?? "").trim());
@@ -337,6 +337,8 @@ function barKey(k) {
   const pf = CONFIG.prefix + "-";
   return String(k).startsWith(pf) && String(k).length > pf.length ? [el("span", { class: "pf", text: pf }), String(k).slice(pf.length)] : [String(k)];
 }
+// A repo path (e.g. data/x/plan.md in a deliverables link) opens the file in the repository.
+const asUrl = v => { v = String(v ?? "").trim(); return !v || /^https:\/\//i.test(v) || !/^[\w.-]+\/\S+$/.test(v) ? v : (repoFile(v) || v); };
 function linkIcon(url, label, iconId = "ext-icon") {
   url = String(url || "").trim();
   if (!/^https:\/\//i.test(url)) return null;
@@ -1063,7 +1065,7 @@ function cellFor(p, f, r) {
   const v = String(r[f] ?? "");
   if (/^https:\/\//i.test(v)) return linkIcon(v, f);
   if (f === "status" || f === "impact") return v ? pill(v) : "";
-  if (/(_at|_date|^date|^ts)$/.test(f)) return el("span", { class: "t", text: fmtTs(v) });
+  if (/(_at|_date|^date|^ts|^updated)$/.test(f)) return el("span", { class: "t", text: fmtTs(v) });
   return v;
 }
 function renderListPanel(p, g) {
@@ -1090,12 +1092,12 @@ function renderListPanel(p, g) {
     tableBox.replaceChildren(el("table", { class: "stack" }, [
       el("thead", {}, el("tr", {}, [...fields.map(c => el("th", { text: c.replace(/_/g, " ") })), el("th", { text: "Source" })])),
       el("tbody", {}, shown.length ? shown.map(r => el("tr", { class: "pick", title: "Open details", onclick: e => { if (!e.target.closest("a,button")) openRow(p.title || p.id, r, fields,
-        [...links.map(c => r[c] ? el("a", { class: "btn", href: r[c], target: "_blank", rel: "noopener noreferrer", text: c.replace(/_/g, " ") }) : null),
+        [...links.map(c => r[c] ? el("a", { class: "btn", href: asUrl(r[c]), target: "_blank", rel: "noopener noreferrer", text: c.replace(/_/g, " ") }) : null),
           taskField && r[taskField] ? el("a", { class: "btn", href: repoSearch(r[taskField]), target: "_blank", rel: "noopener noreferrer", text: "Find run " + r[taskField] }) : null,
           ...(taskField && r[taskField] && logById().get(r[taskField]) ? [el("button", { type: "button", class: "small", text: "Open run", onclick: () => openRun(logById().get(r[taskField])) })] : []),
           sheetUrl(p.sheetId || CONFIG.spreadsheetId) ? el("a", { class: "btn", href: sheetUrl(p.sheetId || CONFIG.spreadsheetId), target: "_blank", rel: "noopener noreferrer", text: "Sheet › " + tab }) : null]); } }, [
         ...fields.map(c => el("td", {}, cellFor(p, c, r))),
-        el("td", { class: "links" }, [...links.map(c => linkIcon(r[c], c.replace(/_/g, " "))),
+        el("td", { class: "links" }, [...links.map(c => linkIcon(asUrl(r[c]), c.replace(/_/g, " "))),
           taskField && r[taskField] ? linkIcon(repoSearch(r[taskField]), `Find run ${r[taskField]} in the log and repository`, "hist-icon") : null]),
       ])) : el("tr", {}, el("td", { colspan: fields.length + 1, class: "empty", text: "No rows match." }))),
     ]));

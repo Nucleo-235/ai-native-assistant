@@ -3,7 +3,8 @@ name: close-run
 description: >-
   Run protocol, last step. Closes every skill run of this assistant: checks
   the skill's data was written, appends learnings to the role context,
-  records a decision through /record-decision, writes exactly one log line
+  records a decision through /record-decision, upserts key deliverables in
+  the deliverables registry, writes exactly one log line
   (Sheet first, ops/log mirror second, ops/pending fallback), turns
   procedure-change proposals into inbox candidates for manage-skill, commits
   ops/ and data/ when this is the top-level run, and returns the
@@ -29,7 +30,7 @@ mirror formats): `references/sheet-io.md`.
 | `task_id` | yes | from open-run |
 | `trigger` | yes | `chat` \| `task` \| `inbox` |
 | `status` | yes | `ok` \| `partial` \| `error` |
-| `summary` | yes | English, at most 300 chars in total, including an optional JSON tail, e.g. `Sent 3 reminders. {"items":3}`. close-run adds the `session` key itself (step 5a); it does not count toward the 300 |
+| `summary` | yes | English, at most 300 chars in total, including an optional JSON tail, e.g. `Sent 3 reminders. {"items":3}`. close-run adds the `session` key itself (step 6a); it does not count toward the 300 |
 | `link` | no | URL or repo path of the main output, else `""` |
 | `skill`, `model`, `effort` | yes | the skill's name and its frontmatter `model`/`effort` |
 | `role` | no | for learnings |
@@ -37,6 +38,7 @@ mirror formats): `references/sheet-io.md`.
 | `learnings` | no | short English bullets |
 | `decision` | no | text (+ rationale) for /record-decision |
 | `proposals` | no | procedure changes for skills |
+| `deliverables` | no | key deliverables to register (`.claude/rules/data.md` § Deliverables rows): list of `{deliverable_id, title, kind, link}` plus optional `status` (default `proposed`), `version`, `related`, `confidential` (default `false`), `skill`, `role`, `last_task_id` (default: this run's). Passed by main-assistant (from its workers' `deliverables:` lines), a task run or a skill invoked directly; a worker reports them in `RESULT` instead |
 | `top_level` | yes | `true` only for the run that owns the turn: main-assistant's own close in chat, a task run, or a system skill the titular invoked directly. Workers and inline callees pass `false` |
 | `commit_subject` | no | overrides the default subject (used by sync-mirror) |
 | `mode` | no | from open-run; if absent, detect as open-run step 6 does |
@@ -47,25 +49,32 @@ mirror formats): `references/sheet-io.md`.
    entry and each `repo` storage path in its `data-schema.yaml`, check the
    file exists. Missing: set `status` to `partial` and add
    `missing data: <path>` to `Needs you`. Do not write skill data here.
-2. **Learnings.** If `learnings` and `role` are set, append to the
+2. **Deliverables.** For each `deliverables` entry, fill `skill`, `role`,
+   `last_task_id` and `updated` (today, UTC) when absent, and upsert it by
+   `deliverable_id` (`references/sheet-io.md` § Upsert by deliverable_id):
+   Sheet `deliverables` unless `confidential` is `true`, then the line in
+   `ops/deliverables.jsonl`. Sheet write failed or denied: the mirror line
+   plus `ops/pending/<task_id>.deliverables[.<n>].json` (`op: upsert`).
+   Count them for the report.
+3. **Learnings.** If `learnings` and `role` are set, append to the
    `## Learnings` section of `ops/contexts/<role>.md`:
    `- YYYY-MM-DD (<task_id>): <learning>` (one line each), and set the
    `updated:` header to today. If the file is missing, create it with
    `updated: <today>` and the sections `## Facts`, `## Rules`,
    `## Open items`, `## Learnings`.
-3. **Decision.** If `decision` is set, run `Skill(record-decision)` with the
+4. **Decision.** If `decision` is set, run `Skill(record-decision)` with the
    text, `skill`, `task_id` and rationale. Keep the line it returns. Inside a
    worker it never asks: a decision it cannot record comes back as
    `decision_pending`; add it to the worker's `pending_approvals` and go on
    (`record-decision` § In a worker).
-4. **Proposals.** For each proposal write one inbox row (never edit a skill):
+5. **Proposals.** For each proposal write one inbox row (never edit a skill):
    `{"ts": <now>, "source": <trigger, mapped inbox->chat>, "request": "<skill>: <proposal, max 300 chars>", "target_skill": "manage-skill", "status": "candidate", "result_link": "<task_id>"}`.
    The `task_id` in `result_link` is what lets the dashboard link the item
    to this run and its session (`.claude/rules/data.md` § Inbox rows).
    Sheet `inbox!A:F` append, then mirror line in `ops/inbox.jsonl`; on
    failure write the mirror line and `ops/pending/<task_id>.inbox.json`
    (`op: append`).
-5. **Log line (exactly one per task_id).**
+6. **Log line (exactly one per task_id).**
    a. Build the row with all 11 keys: `ts` = `date -u +%Y-%m-%dT%H:%M:%SZ`,
       `assistant` = `assistant.display_name`, `pending_sync` = `false`.
       Session: run `bash .claude/skills/close-run/scripts/session-ref.sh`;
@@ -90,7 +99,7 @@ mirror formats): `references/sheet-io.md`.
 {"ts":"2026-12-04T17:06:00Z","assistant":"Ada","skill":"acme-it-support-reset-vpn","task_id":"acme-it-support-reset-vpn-20261204-1706-finance-laptop","trigger":"chat","model":"sonnet","effort":"medium","status":"ok","summary":"Reset VPN profile for the finance laptop. {\"tickets\":1}","link":"https://tickets.example.com/IT-42","pending_sync":false}
 ```
 
-6. **Commit (top-level run only).** Commit only when `top_level` is `true`
+7. **Commit (top-level run only).** Commit only when `top_level` is `true`
    and `git.auto_commit` is true. If `top_level` is missing, infer it: `true`
    when `trigger` is `task` or the prompt that started the turn invoked this
    skill directly; `false` when the prompt or delegation block contains
@@ -117,9 +126,9 @@ mirror formats): `references/sheet-io.md`.
      replays the branch's ops commits that are not yet on the ops branch,
      oldest first, onto it in a temporary worktree and pushes that.
      Conflicts in the append-only mirror files (`ops/log/*.jsonl`,
-     `ops/inbox.jsonl`, `ops/decisions.md`) are merged line by line (a line
-     with the same `task_id`, or inbox `ts`+`request`, is replaced, not
-     duplicated). Then it merges the ops branch back into the current branch
+     `ops/inbox.jsonl`, `ops/deliverables.jsonl`, `ops/decisions.md`) are
+     merged line by line (a line with the same `task_id`, `deliverable_id`,
+     or inbox `ts`+`request`, is replaced, not duplicated). Then it merges the ops branch back into the current branch
      and pushes it, so a PR in progress no longer carries those lines.
    - Never force-pushes.
    Read the result: `ops_push` `pushed`/`already` is done. `conflict` (a
@@ -127,12 +136,12 @@ mirror formats): `references/sheet-io.md`.
    stays local; say so in `Needs you` with the `detail`. `branch_push`
    `merge-conflict`/`failed`: the ops branch is fine; mention it in
    `Needs you` so the PR branch is updated by hand.
-7. **Report.** Return exactly three lines, in `assistant.language` for the
+8. **Report.** Return exactly three lines, in `assistant.language` for the
    titular (field labels stay in English):
 
 ```
 Done: <what was done, one line>
-Recorded: <task_id> -> log (<Sheet|mirror, pending_sync>)<; decision; N inbox candidates; data paths>
+Recorded: <task_id> -> log (<Sheet|mirror, pending_sync>)<; decision; N inbox candidates; deliverable ids; data paths>
 Needs you: <what depends on the titular, or "nothing">
 ```
 

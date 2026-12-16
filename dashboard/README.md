@@ -34,6 +34,9 @@ inbox candidates), Runs, Inbox, Decisions, one block per skill from
 panels are the glance, `list` panels the detail), Skills, Agents. A new skill
 panel should follow the same rule: at least one glance panel and one list
 panel with `links`/`task_field`.
+The Key deliverables block is a `panels.yaml` entry like the others
+(`source: sheet:deliverables`, no owning skill); a repo path in its `link`
+column opens the file in the repository.
 The `agents` tab is optional: it appears after the first `/sync-mirror` that
 runs the agents projection. Until then (or if it cannot be read) the Agents
 section shows "No agents yet." and nothing else is affected.

@@ -9,7 +9,7 @@ Usage: push_ops.py --ops-branch main [--remote origin]
    replay the branch's ops:/chore(setup): commits that are not yet on
    <remote>/<ops> (git cherry), oldest first, onto <remote>/<ops> in a
    temporary worktree and push that. Conflicts in append-only mirror files (ops/log/*.jsonl,
-   ops/inbox.jsonl, ops/decisions.md) are resolved by union; any other
+   ops/inbox.jsonl, ops/deliverables.jsonl, ops/decisions.md) are resolved by union; any other
    conflict aborts (exit 3) and leaves the commit local.
 3. Then bring <remote>/<ops> back into the current branch (merge, same union
    rule) and push the current branch, so its PR no longer carries those lines.
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 
-UNION = re.compile(r"^ops/(log/[^/]+\.jsonl|inbox\.jsonl|decisions\.md)$")
+UNION = re.compile(r"^ops/(log/[^/]+\.jsonl|inbox\.jsonl|deliverables\.jsonl|decisions\.md)$")
 OPS_SUBJECT = re.compile(r"^(ops:|chore\(setup\):)")
 
 
@@ -47,6 +47,8 @@ def key_of(path, line):
             d = json.loads(line)
         except Exception:
             return line
+        if "deliverable_id" in d:
+            return "deliverable:" + str(d["deliverable_id"])
         if "task_id" in d:
             return "task_id:" + str(d["task_id"])
         if "ts" in d and "request" in d:

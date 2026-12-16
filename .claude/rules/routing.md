@@ -52,7 +52,9 @@ prepare it and return it in pending_approvals; return one of the result blocks b
 - Result blocks the worker returns (first line is the marker):
   - `RESULT:` followed by what was done, the plan with each step's level and
     outcome, what was recorded (with the log `task_id`), assumptions made,
-    `pending_approvals` (prepared actions waiting for an OK), and what still
+    `pending_approvals` (prepared actions waiting for an OK), `deliverables`
+    (key outputs for the registry, `.claude/rules/data.md` § Deliverables
+    rows; main-assistant's close-run registers them), and what still
     depends on the titular, and `automation_hint` when the run repeats a
     process that could have a trigger (`.claude/rules/agents.md`). Exact shape in `.claude/agents/worker.md`.
   - `NEEDS_INPUT:` followed by one question, only when the answer changes the
