@@ -1,3 +1,13 @@
+---
+paths:
+  - "agents/**"
+  - "templates/agents/**"
+  - ".claude/skills/manage-agent/**"
+  - ".claude/agents/agent-*.md"
+  - "ops/agents.yaml"
+  - "ops/agent-offers.jsonl"
+---
+
 # Agent rules (R11 in detail)
 
 An **agent** is a skill that runs without the titular starting it:

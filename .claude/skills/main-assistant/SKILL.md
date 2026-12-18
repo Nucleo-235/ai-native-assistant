@@ -177,36 +177,10 @@ Independent approved actions run in parallel. Actions not approved go under
 `Needs you:` with their `prepared_at` link. `attended=false`: do not ask;
 return them to `/process-inbox`, which parks them as `manual`.
 
-**Key deliverables.** Only for `deliverables` lines a worker ended with `?`
-(unsure whether it is key): one more question in the same call, no
-`[gate:]`, in `language` ("Register <title> as a key deliverable?"); several
-go in one multi-select question. Options `Register` / `Skip`. Clear lines are
-never asked about. `attended=false`: register none of the `?` lines and list
-them under `Needs you:`.
-
-**Automation offer** (`.claude/rules/agents.md` § Finding candidates). At most
-ONE per request, for the item with the strongest signal (`trigger` beats
-`repetition`; a trigger stated in the request beats the log), only for an item
-that finished `ok` and only when `attended=true`. It is one more question in
-the same call (its own call when nothing is pending), inside the limit of 4,
-with no `[gate:]`. The text names the skill and the evidence ("ran 6 times in
-30 days, mostly Mondays"); with confidence `repetition` it asks whether there
-is a trigger. Options: `Build agent` / `Later` / `Never for this skill`.
-- `Build agent`: after re-delegating any approved actions, invoke
-  `/manage-agent` inline with `skill`, `trigger_hint` and `parent_task_id`;
-  add its `task_id` to `delegated`.
-- `Later` / `Never`: run `python3 .claude/skills/manage-agent/scripts/detect.py --mark <skill> <later|never>`
-  and nothing else.
-- No signal: no question.
-
-The slot is shared with review flags of running agents (`detect.py` lines
-with `"kind":"review"`, from triage). Order: a trigger stated in the request,
-`failing`, a log `trigger` candidate, the other flags, `repetition`. A review
-question names the agent and the evidence; options `Re-plan` / `Later` /
-`Never for this flag`.
-- `Re-plan`: invoke `/manage-agent` inline with `agent`, `flag`, `evidence`;
-  add its `task_id` to `delegated`.
-- `Later` / `Never`: `detect.py --mark agent:<name>:<flag> <later|never>`.
+**Extras in the same call** (read `references/end-round.md` only when one
+applies): a `deliverables` line ending in `?` (ask `Register` / `Skip`), and
+at most ONE automation offer or agent review flag (`Build agent` / `Later` /
+`Never for this skill`), only when `attended=true` and the item finished `ok`.
 
 ### 5. Consolidate and close
 
@@ -214,15 +188,7 @@ question names the agent and the evidence; options `Re-plan` / `Later` /
    per worker and none for main-assistant itself. From each worker's `log:`
    line (or, for a system skill that ran inline as an inner run, what it
    returned): `{skill, task_id, trigger, model, effort, status, summary, link, next, you, request: <orchestrator task_id>}`.
-   - Several workers of the **same skill** in one request (a fan-out, e.g.
-     six parallel reviews): one line, `task_id` = the first one's, summary =
-     the combined outcome, `extra: {"parts": <n>}`.
-   - A re-delegation after an approval or `NEEDS_INPUT` keeps the same
-     `task_id`: its line replaces the first.
-   - A hop (`RE-DELEGATE`) is not a line of its own: the skill that did the
-     work gets the line.
-   - main-assistant gets a line only when no other skill ran and it used
-     tools itself (rare).
+   Fan-out, re-delegation, hop or no worker: `references/close-items.md`.
    Write the summary as the outcome for the titular; take `next`/`you` from
    the worker and from any approval still open.
 2. Invoke `/close-run` with `task_id=<orchestrator id>`, `items` (above),
@@ -247,23 +213,10 @@ Recorded: <log lines written (n, Sheet or pending); links to data/decisions; del
 Needs you: <approvals not given, answers, proposals, or "nothing">
 ```
 
-## Worked example (short; full run in `references/worked-example.md`)
+## Worked example
 
-"Preenche o formulário de segurança da Acme e registra que decidimos usar SSO
-obrigatório." -> `/open-run` `main-assistant-20261204-1706-acme-form-sso` ->
-triage: A `exec-compliance-answer-questionnaire` (delegated, sonnet/medium), B
-`/record-decision` (inline) -> no question up front -> A fills the form and
-returns `RESULT` with `pending_approvals: send the filled form to Acme` ->
-one AskUserQuestion at the end -> re-delegate same `task_id` with
-`Approved by titular (...)` -> `RESULT` -> `/close-run` with one log item
-(`exec-compliance-answer-questionnaire`, outcome `Acme security form answered
-and sent; SSO now mandatory.`) -> report:
-
-```
-Done: formulário da Acme preenchido e enviado; decisão de SSO obrigatório registrada.
-Recorded: 1 log line (Sheet); decision 2026-12-04 SSO mandatory.
-Needs you: nothing
-```
+One full run, request to report: `references/worked-example.md` (read it only
+when the procedure above is unclear for the case at hand).
 
 ## References
 
@@ -271,3 +224,7 @@ Needs you: nothing
 - `references/delegation.md`: model/effort selection, parallelism, approvals,
   NEEDS_INPUT and RE-DELEGATE loops, system skills inline.
 - `references/worked-example.md`: one full run, request to report.
+- `references/end-round.md`: key-deliverable `?` lines, automation offer,
+  agent review flags.
+- `references/close-items.md`: log-item edge cases (fan-out, re-delegation,
+  hop, no worker).

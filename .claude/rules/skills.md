@@ -1,3 +1,9 @@
+---
+paths:
+  - ".claude/skills/**"
+  - "templates/skills/**"
+---
+
 # Skill rules (R6 in detail)
 
 ## Naming

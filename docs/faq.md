@@ -132,3 +132,17 @@ Not as a push. Mail, chat and Sheets cannot call into the repository, so the
 agent uses a `poll` trigger: a schedule plus a cheap check against a
 watermark. Real events come from GitHub (pull requests, releases, issues,
 `repository_dispatch`) or from an API call that fires a cloud task.
+
+**How does the assistant keep token use low?**
+What is loaded in every session is paid again in every turn and in every
+worker, so it is kept small. `CLAUDE.md` holds short rule summaries and its
+`Token discipline` section. `agents.md`, `tasks.md` and `skills.md` carry
+`paths:` frontmatter and load only when those folders are touched. The
+`main-assistant` and `close-run` bodies keep rare branches in `references/`.
+A role context keeps its newest `contexts.learnings_keep` learnings (default
+20); `bookkeep.py` rolls older ones into `ops/contexts/archive/<role>.md`,
+which runs only grep (`bookkeep.py compact` does it on demand). Rules that
+must hold for every run belong in the context's Facts or Rules, not in
+Learnings. `MAX_MCP_OUTPUT_TOKENS` in `.claude/settings.json` sends large
+connector results to a file. To see where tokens go, run `/context` and
+`/usage`.
