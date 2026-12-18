@@ -47,18 +47,19 @@ write none and return a `log:` line. main-assistant generates the
 `task_id` and passes it to the worker; a worker that returns `NEEDS_INPUT` does
 not close the run. Decisions are recorded with `record-decision`, only at the
 titular's level (project implementation choices stay in the project's own
-decision log). Bookkeeping is written by `close-run/scripts/bookkeep.py`, and
-only the owner talks to the Sheet, in one batch at the end. Recording
+decision log). Bookkeeping is written by `close-run/scripts/bookkeep.py`. The
+log lives in `ops/log/`; the Sheet only gets inbox rows, decisions, confirmed
+deliverables and task/agent run lines, flushed by the owner in one batch. Recording
 never blocks the work: a log, mirror, decision or commit write that is denied
 or fails falls back (`ops/pending/`, local commit) and the run goes on without
 asking. Irreversible or external actions need the titular's explicit OK; in
 unattended runs they become inbox items with `status=manual` and a
 ready-to-paste prompt.
 
-**R5. Data.** Mirror first, Sheet in one batch: every write lands in `ops/`
-and `ops/pending/`, and the owner's `close-run` (or `sync-mirror`) flushes
-the queue to the Sheet with a few batched calls; what fails stays queued for
-the next flush. Credentials and third-party documents never
+**R5. Data.** Mirror first, Sheet only for what the titular acts on: every
+write lands in `ops/`; inbox rows, decisions, confirmed deliverables and
+task/agent run lines also go to `ops/pending/`, and the owner's `close-run`
+(or `sync-mirror`) flushes that queue in one batch; what fails stays queued. Credentials and third-party documents never
 enter the Sheet, `ops/` or `data/`; only links do. Personal data follows
 `data.sensitive_policy`: `link-only` (default) keeps it out everywhere;
 `private-repo` allows it in `ops/contexts/` and repo-stored `data/` when the

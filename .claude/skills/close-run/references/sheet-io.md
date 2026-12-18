@@ -38,7 +38,9 @@ values are `""`, never omitted. Booleans are `true`/`false` (JSON) and
 ## Log rows: append, upsert only when needed
 
 One log line per skill per request, written once by the owner of the request,
-so a log row is almost always new. `bookkeep.py write` marks it `op: append`
+in `ops/log/`. Only `trigger=task` lines (recurring tasks and agents) are
+queued for the Sheet; chat and inbox lines are repo-only (`pending_sync:
+false`, no pending file). A queued log row is almost always new. `bookkeep.py write` marks it `op: append`
 when its `task_id` is not in the mirror yet, and `op: upsert` only when it is
 (a re-run with the same `task_id`). An upsert reads `log!D:D` once per flush
 and updates the matching row, or appends when none matches.

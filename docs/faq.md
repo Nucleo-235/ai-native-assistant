@@ -32,8 +32,10 @@ The log is for you, not an audit trail of workers: one line per skill that
 did work, saying what changed and what comes next. Workers return their line
 to main-assistant instead of writing it, and the Sheet is written once per
 request in a batch, so bookkeeping costs a few calls whatever the number of
-workers. `/digest` and the dashboard's This week card read it as "waiting on
-you / stuck / delivered / decided".
+workers. The log stays in the repository (`ops/log/`); the Sheet only gets
+inbox rows, decisions, deliverables you confirmed and the runs of recurring
+tasks and agents. `/digest` reads the repo log as "waiting on you / stuck /
+delivered / decided".
 
 **Which decisions get recorded?**
 Yours, at your level: direction, policy, ownership, scope, budget, a

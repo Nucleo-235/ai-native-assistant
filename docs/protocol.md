@@ -79,15 +79,17 @@ proposals: none
 - `/close-run` for its own run with `top_level=true`, one log item (the
   worker's skill, not main-assistant) and commit subject
   `ops: main-assistant main-assistant-20261204-1830-acme-sec`. One
-  `bookkeep.py write` puts the line in `ops/log/2026-12.jsonl` and the queue:
+  `bookkeep.py write` puts the line in `ops/log/2026-12.jsonl`:
 
 ```json
 {"ts":"2026-12-04T18:41:12Z","assistant":"Ada","skill":"exec-compliance-answer-questionnaire","task_id":"exec-compliance-answer-questionnaire-20261204-1830-acme","trigger":"chat","model":"sonnet","effort":"medium","status":"partial","summary":"Acme questionnaire drafted: 42 answers, 31 reused; 11 new ones need review before sending. {\"next\":\"titular reviews 11 answers and approves the send\",\"you\":true,\"request\":\"main-assistant-20261204-1830-acme-sec\",\"session\":\"https://claude.ai/code/session_...\"}","link":"https://drive.google.com/...","pending_sync":false}
 ```
 
-  Then `bookkeep.py plan` and one `append_values` per tab (log,
-  deliverables) flush the queue, `bookkeep.py done` clears it, and one
-  commit of `ops/` and `data/` follows.
+  The line stays in the repo (a chat run never reaches the Sheet), and so
+  does the `proposed` deliverable. Nothing is queued, so there is no flush:
+  zero connector calls. One commit of `ops/` and `data/` follows. When the
+  titular later confirms the questionnaire, that deliverable (now
+  `confirmed`) is queued and flushed with the next owner close.
   The worker's `deliverables:` line goes in the same write, so close-run upserts
   `acme-security-questionnaire` in the `deliverables` tab and
   `ops/deliverables.jsonl` with `last_task_id` = the worker's task_id. Weeks
@@ -121,8 +123,8 @@ Needs you: review the 11 new answers and send the form.
   launchd: no main-assistant; the skill itself opens and closes the run with
   `trigger=task`, commits once, and parks the "send" step in `inbox` as
   `manual` with a ready prompt because nobody can approve it.
-- **Connector absent.** `close-run` skips the flush: the lines stay in the
-  mirror with `pending_sync=true` and in `ops/pending/`; the next owner
+- **Connector absent.** `close-run` skips the flush: queued rows (inbox,
+  decisions, confirmed deliverables, task log lines) stay in `ops/pending/`; the next owner
   close with the connector, or `/sync-mirror`, flushes them in one batch.
 - **Weekly summary.** `/digest` (or a weekly task running it) turns the
   week's lines into "waiting on you / stuck / delivered / decided" in

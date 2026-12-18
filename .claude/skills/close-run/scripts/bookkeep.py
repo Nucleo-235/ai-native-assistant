@@ -22,7 +22,9 @@ Batch shape (every key optional):
   "revoke": [{"date","skill","decision","status": "revoked|archived","task_id"}],
   "learnings": [{"role","task_id","text"}]
 }
-Shapes and column orders: references/sheet-io.md. Stdlib only.
+Only task/agent log lines, confirmed deliverables, decisions and inbox rows
+get a pending file (go to the Sheet); chat log lines and proposed deliverables
+stay in the mirror. Shapes and column orders: references/sheet-io.md. Stdlib only.
 """
 import glob
 import json
@@ -44,6 +46,9 @@ COLS = {
 }
 LAST = {"log": "K", "decisions": "E", "inbox": "F", "deliverables": "L"}
 KEY_COL = {"log": "D", "deliverables": "A"}
+# What reaches the central Sheet. Everything else stays in the ops/ mirror only.
+SHEET_LOG_TRIGGERS = {"task"}            # log: runs of recurring tasks and agents (the agents scorecard)
+SHEET_DELIVERABLE_STATUSES = {"confirmed", "obsolete"}  # deliverables the titular confirmed (and their retirement)
 PROSE_MAX = 200      # outcome sentence(s) of a log summary
 SUMMARY_MAX = 450    # prose + JSON tail
 
@@ -180,6 +185,11 @@ def write_log(items, out, warnings):
                "effort": it.get("effort", ""), "status": status,
                "summary": build_summary(prose, tail, warnings, tid), "link": it.get("link", ""),
                "pending_sync": True}
+        if row["trigger"] not in SHEET_LOG_TRIGGERS:
+            row["pending_sync"] = False       # repo-only line: no pending file, never flushed
+            upsert_jsonl(p("ops", "log", ts[:7] + ".jsonl"), "task_id", row)
+            out["log"].append("%s (repo only)" % tid)
+            continue
         existed = upsert_jsonl(p("ops", "log", ts[:7] + ".jsonl"), "task_id", row)
         # a task_id seen before may already be in the Sheet: upsert; a new one: plain append
         op = "upsert" if existed else "append"
@@ -215,7 +225,10 @@ def write_deliverables(items, out, warnings):
         if row["confidential"] is True:
             out["deliverables"].append("%s (confidential: mirror only)" % did)
             continue
-        op = "append" if old is None else "upsert"
+        if row["status"] not in SHEET_DELIVERABLE_STATUSES:
+            out["deliverables"].append("%s (%s: repo only until confirmed)" % (did, row["status"]))
+            continue
+        op = "upsert"  # first confirmation or a later change: the row may or may not be in the Sheet yet
         out["deliverables"].append(pending(row["last_task_id"] or "deliv-" + did, "deliverables", op,
                                            {"deliverable_id": did}, row, iso(now())))
 
@@ -376,11 +389,13 @@ def self_test():
     open(os.path.join(tmp, "ops/decisions.md"), "w").write(
         "# Decisions\n\n- 2026-12-01 · x-skill · active · Old rule A. · link\n")
     ROOT = tmp
-    batch = {"log": [{"skill": "x-skill", "task_id": "x-skill-20261218-1000-t", "status": "ok",
+    batch = {"log": [{"skill": "x-skill", "task_id": "x-skill-20261218-0900-chat", "status": "ok",
+                      "summary": "Chat run, repo only."},
+                     {"skill": "x-skill", "task_id": "x-skill-20261218-1000-t", "status": "ok", "trigger": "task",
                       "summary": "Delivered the plan. {\"items\":2}", "next": "titular reviews",
                       "you": True, "request": "main-assistant-20261218-1000-t"}],
              "deliverables": [{"deliverable_id": "x-plan", "title": "X plan", "kind": "repo-doc",
-                               "link": "data/x.md", "skill": "x-skill", "role": "x",
+                               "link": "data/x.md", "skill": "x-skill", "role": "x", "status": "confirmed",
                                "last_task_id": "x-skill-20261218-1000-t"}],
              "decisions": [{"skill": "x-skill", "decision": "New rule B.", "task_id": "x-skill-20261218-1000-t"}],
              "revoke": [{"date": "2026-12-01", "skill": "x-skill", "decision": "Old rule A",

@@ -31,7 +31,7 @@ Shapes and column orders: `references/sheet-io.md`.
 |---|---|---|
 | Who | a worker; a skill another run called inline | main-assistant in chat; a task run; a skill the titular invoked directly; `/process-inbox` |
 | Log line | none: returns `log:` fields to its caller | one per skill that did work in the request |
-| Sheet | never | one batched flush at the end |
+| Sheet | never | one batched flush at the end, of what the queue holds: inbox, decisions, confirmed deliverables, task/agent log lines |
 | Learnings, decisions | yes, through `bookkeep.py` (mirror + pending) | yes, same way |
 | Deliverables, inbox candidates | returned to the caller | written |
 | Commit | checkpoint only (`ops: wip ...`, non-ops branch) | `ops:` commit and push |
@@ -97,16 +97,22 @@ file is not a learning. When in doubt, leave it out. At most two per run.
      `request` is the owner's `task_id` when the owner is main-assistant or
      process-inbox; leave it out otherwise. The script adds `ts`,
      `assistant`, `session`, `pending_sync` and builds the summary tail; a
-     second write with the same `task_id` replaces the line.
+     second write with the same `task_id` replaces the line. Chat and inbox
+     lines stay in `ops/log/` only; `trigger=task` lines are queued for the
+     Sheet.
    - `deliverables`: every key deliverable of the request (workers' lines
      minus skipped `?` lines); the script merges with the mirror, bumps
-     `version` when link, title or kind changed, keeps confidential rows out
-     of the pending queue.
+     `version` when link, title or kind changed, and queues for the Sheet
+     only rows with status `confirmed` or `obsolete` that are not
+     confidential. When the titular confirms a deliverable, pass it again
+     with `status: confirmed`.
    - `inbox`: one row per proposal, `{"source":"<trigger; inbox->chat>","request":"<skill>: <proposal>","target_skill":"manage-skill","status":"candidate","result_link":"<task_id>"}`.
    - `learnings`: the owner's own, if any.
    The script prints the files it wrote and `warnings` (summary too long,
    bad id): fix and rerun the entry, never hand-edit the mirror.
-3. **Flush** (only when the Google Sheets connector is available: load
+3. **Flush** (skip when `ops/pending/` is empty, which is the usual case for
+   a chat request with no inbox row, decision or confirmation; otherwise only
+   when the Google Sheets connector is available: load
    `<srv>__get_values,<srv>__append_values,<srv>__update_values` with
    ToolSearch; none returned = skip to step 4, the rows wait in
    `ops/pending/`). Run `python3 .claude/skills/close-run/scripts/bookkeep.py plan`.
