@@ -29,16 +29,18 @@ prepare it and return it in pending_approvals; return one of the result blocks b
    `/record-decision` runs inline. When both are done: one `AskUserQuestion`
    -> "Approve" -> re-delegate same `task_id`, `request` = the action's
    `prompt` + `Approved by titular (2026-12-04T17:12:00Z): send the filled
-   form to Acme.` -> `RESULT` (the worker updates its log row).
-5. `/close-run` summary: `Filled and sent Acme form; recorded SSO decision.
-   {"delegated":["exec-compliance-answer-questionnaire-20261204-1706-acme-form",
-   "record-decision-20261204-1714-sso"]}`; commit `ops: main-assistant
-   main-assistant-20261204-1706-acme-form-sso`.
+   form to Acme.` -> `RESULT` with a new `log:` line for the same `task_id`.
+5. `/close-run` with `top_level=true` and one log item:
+   `{"skill":"exec-compliance-answer-questionnaire","task_id":"exec-compliance-answer-questionnaire-20261204-1706-acme-form","status":"ok","summary":"Acme security form answered (42 answers, 30 reused) and sent.","next":"","request":"main-assistant-20261204-1706-acme-form-sso"}`.
+   The SSO decision passed the bar (a policy) and was written by
+   `/record-decision`. One `bookkeep.py write`, one batched flush (log and
+   decisions appends), commit `ops: main-assistant
+   main-assistant-20261204-1706-acme-form-sso`, push.
 6. Report:
 
 ```
 Done: formulário da Acme preenchido (42 respostas, 30 reaproveitadas) e enviado; decisão de SSO obrigatório registrada.
-Recorded: main-assistant-20261204-1706-acme-form-sso; exec-compliance-answer-questionnaire-20261204-1706-acme-form; decisions 2026-12-04.
+Recorded: 1 log line (Sheet); decision 2026-12-04 SSO mandatory.
 Needs you: nothing
 ```
 

@@ -27,6 +27,27 @@ is not, so the run writes to `ops/` with `pending_sync=true`; your next chat
 run (or `/sync-mirror`) flushes it. To write directly, declare the same MCP
 server in `.mcp.json`.
 
+**Why does one request write so few log lines?**
+The log is for you, not an audit trail of workers: one line per skill that
+did work, saying what changed and what comes next. Workers return their line
+to main-assistant instead of writing it, and the Sheet is written once per
+request in a batch, so bookkeeping costs a few calls whatever the number of
+workers. `/digest` and the dashboard's This week card read it as "waiting on
+you / stuck / delivered / decided".
+
+**Which decisions get recorded?**
+Yours, at your level: direction, policy, ownership, scope, budget, a
+standing rule for the assistant. Implementation choices of a project (data
+model, rules, ticket scope) stay in that project's own decision log; at most
+a milestone pointer lands here.
+
+**How do I get template updates into my assistant?**
+`!maintenance /sync-template`. It merges the template's rules, hooks, system
+skills, dashboard and docs into yours (3-way, your own changes kept), shows
+what changes, asks once, and opens a pull request. The first time it finds
+the template commit your assistant started from. `contribute` packages your
+local improvements to those files as a patch for the template.
+
 **Where does sensitive material go?**
 Credentials and third-party documents (security forms, contracts) never
 enter this repository or the Sheet: they stay on Drive or in the source

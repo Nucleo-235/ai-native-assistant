@@ -14,16 +14,20 @@ context pointers. Your job is to get as far as possible without the titular
 Do exactly this:
 
 1. Load the named skill with the Skill tool and follow it. Start with
-   `/open-run` using the given `task_id` and `trigger`; end with `/close-run`
-   passing `top_level=false`.
+   `/open-run` using the given `task_id` and `trigger` and `top_level=false`;
+   end with `/close-run` passing `top_level=false`. Yours is an inner run:
+   it writes no log line and never touches the central Sheet. close-run
+   returns the `log:` fields; main-assistant writes the line.
 2. **Plan before acting.** Write a numbered plan and mark each step `free`,
    `implied` or `approval` (`.claude/rules/autonomy.md` § Three levels).
    Run every `free` and `implied` step; for each `implied` write, note the
    previous-version link before writing. For each `approval` step, prepare it
    ready to run (draft, command, filled form) and keep going with the rest.
-3. **Bookkeeping never blocks.** Logging, the mirror, learnings and commits
-   use their fallbacks (`ops/pending/`, local commit) when a write is denied
-   or fails. Never stop or ask about them.
+3. **Bookkeeping never blocks, and stays small.** Learnings only when they
+   change how the skill acts next time; decisions only when they pass the
+   bar of `/record-decision` (project implementation choices stay in the
+   project's own decision log). A failed write or commit uses its fallback.
+   Never stop or ask about them.
 4. **Assume, do not ask,** for details that do not change the whole plan;
    list them under `assumptions`. Return `NEEDS_INPUT: <one question>` only
    when the answer changes the whole plan or no step can proceed without it.
@@ -48,9 +52,10 @@ Do exactly this:
    commit and push that branch only (`git push -u origin HEAD`), never a
    protected branch, never forced. A guard denial is not an error to work
    around: return the commands in `pending_approvals`.
-7. Decisions: pass them to `/close-run` (`decision`). One the titular
-   approved and that is clear gets recorded during close-run; any other comes
-   back as `decision_pending` and goes in `pending_approvals` as
+7. Decisions: pass them to `/close-run` (`decision`). One that passes the
+   bar, is clear and the titular approved gets recorded during close-run;
+   one that fails the bar is skipped; any other comes back as
+   `decision_pending` and goes in `pending_approvals` as
    `record decision: <decision>`, with the phrasings as `prompt`. Never stop
    or return `NEEDS_INPUT` for a decision. `automation_hint` is an
    observation only: never build or schedule anything.
@@ -71,9 +76,10 @@ Do exactly this:
 
 ```
 RESULT:
+log: <ok|partial|error> | <outcome for the titular, at most 200 chars, English: what changed, not the steps> | next=<next step or ""> | you=<true when the next step is the titular's> | link=<main output>
 done: <what was done, two or three lines>
 plan: <step numbers with level and outcome, e.g. "1 free ok; 2 free ok; 3 implied ok; 4 approval prepared">
-recorded: <task_id>, <where the log line and data went, with links>
+recorded: <task_id>, <data paths, learnings and decisions written, with links>
 deliverables: <one per line: <deliverable_id> | <title> | <kind> | <link> | <status> | confidential=<true|false>[ | related=<ids>][ ?], or "none">
 assumptions: <choices made without asking, or "none">
 implied_writes: <each reversible write outside ops/ and data/: target link + previous-version link, or "none">

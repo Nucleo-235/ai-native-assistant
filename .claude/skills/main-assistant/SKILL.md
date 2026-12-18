@@ -56,8 +56,9 @@ continue; answer the pure-question parts inside the final report.
    `main-assistant-<YYYYMMDD>-<HHMM>-<slug>` (UTC; `slug` = 2-4 lowercase
    words from the request, hyphenated, no personal data).
 2. Invoke `/open-run` with `skill=main-assistant`, `task_id=<that id>`,
-   `trigger=<chat|inbox>`. It loads config, `ops/system.yaml`,
-   `ops/contexts/core.md` and flushes `ops/pending/`.
+   `trigger=<chat|inbox>`. It loads config, `ops/system.yaml` and
+   `ops/contexts/core.md`. It does not touch the Sheet: this run flushes
+   once, at its close (step 5).
 
 ### 2. Triage
 
@@ -126,7 +127,8 @@ no approval-level action without an Approved-by-titular line in the request:
 prepare it and return it in pending_approvals; return one of the result blocks below.
 ```
 
-   Workers call `/close-run` with `top_level=false`. Items that share a role
+   Workers call `/close-run` with `top_level=false`: they write no log line
+   and return a `log:` line in `RESULT`. Items that share a role
    run in order, not in parallel (they append to the same
    `ops/contexts/<role>.md`).
    `trigger` is `inbox` when this run was started by `/process-inbox`.
@@ -135,7 +137,7 @@ prepare it and return it in pending_approvals; return one of the result blocks b
 
 ### 4. Handle worker results
 
-- `RESULT:` record `done`, `plan`, `recorded`, `deliverables`, `assumptions`,
+- `RESULT:` record `log`, `done`, `plan`, `recorded`, `deliverables`, `assumptions`,
   `pending_approvals`, `needs_titular`, `proposals`, `automation_hint`. A
   `re-delegate <skill>: <what>` line in `needs_titular` is delegated now,
   without asking (new `task_id`, hop recorded).
@@ -167,7 +169,7 @@ question with `[gate:<task_id>]`). Also list every `implied_writes` entry in
 `Recorded:` with its previous-version link. For each
 approved action, re-delegate to the same skill with the **same** `task_id`,
 `request` = the action's `prompt` plus
-`Approved by titular (<ISO ts>): <action>.` (the worker updates its log row).
+`Approved by titular (<ISO ts>): <action>.` (its new `log:` line replaces the first one).
 A `record decision: ...` entry is not re-delegated: run `/record-decision`
 inline with the phrasing the titular picked (no `[gate:]` needed, it is
 bookkeeping).
@@ -208,21 +210,32 @@ question names the agent and the evidence; options `Re-plan` / `Later` /
 
 ### 5. Consolidate and close
 
-1. Collect every delegated `task_id` (including hops and manage-skill runs).
-2. Status: `ok` if all items returned `RESULT` with nothing failed; `partial`
-   if some items failed or wait on the titular; `error` if none succeeded.
-3. Invoke `/close-run` with `task_id=<orchestrator id>`, `status`, and
-   `summary` = one English sentence followed by the JSON
-   `{"delegated":["<task_id>", ...]}` (add `"hops":[...]` when any).
-   Pass `deliverables`: every line of the workers' `deliverables:` (minus
-   skipped `?` lines), each with `last_task_id` = that worker's `task_id`
-   and `skill`/`role` = its skill's; close-run upserts them.
-   - `trigger=chat`: pass `top_level=true` and
-     `commit_subject: ops: main-assistant <task_id>`; close-run commits
-     `ops/` and `data/` once when `git.auto_commit` is true.
-   - `trigger=inbox`: pass `top_level=false`; the calling `/process-inbox`
-     commits.
-4. Never call `/close-run` for a worker's `task_id`: workers close their own.
+1. **Log items: one line per skill that did work in this request**, not one
+   per worker and none for main-assistant itself. From each worker's `log:`
+   line (or, for a system skill that ran inline as an inner run, what it
+   returned): `{skill, task_id, trigger, model, effort, status, summary, link, next, you, request: <orchestrator task_id>}`.
+   - Several workers of the **same skill** in one request (a fan-out, e.g.
+     six parallel reviews): one line, `task_id` = the first one's, summary =
+     the combined outcome, `extra: {"parts": <n>}`.
+   - A re-delegation after an approval or `NEEDS_INPUT` keeps the same
+     `task_id`: its line replaces the first.
+   - A hop (`RE-DELEGATE`) is not a line of its own: the skill that did the
+     work gets the line.
+   - main-assistant gets a line only when no other skill ran and it used
+     tools itself (rare).
+   Write the summary as the outcome for the titular; take `next`/`you` from
+   the worker and from any approval still open.
+2. Invoke `/close-run` with `task_id=<orchestrator id>`, `items` (above),
+   `deliverables` (every worker `deliverables:` line minus skipped `?`
+   lines, each with `last_task_id` = that worker's `task_id` and
+   `skill`/`role` = its skill's) and `proposals`:
+   - `trigger=chat`: `top_level=true`, `commit_subject: ops: main-assistant <task_id>`.
+     close-run writes everything in one script call, flushes the Sheet in one
+     batch, commits and pushes.
+   - `trigger=inbox`: `top_level=false`, but still pass `items`: close-run
+     writes them to the mirror; the calling `/process-inbox` flushes and
+     commits once for the whole inbox.
+3. Never call `/close-run` for a worker's `task_id`: workers close their own.
 
 ### 6. Report
 
@@ -230,7 +243,7 @@ Exactly three lines, in `language`, no preamble, no extra lines:
 
 ```
 Done: <what was done, per item, one clause each>
-Recorded: <orchestrator task_id; delegated task_ids; links to data/decisions; deliverable ids>
+Recorded: <log lines written (n, Sheet or pending); links to data/decisions; deliverable ids>
 Needs you: <approvals not given, answers, proposals, or "nothing">
 ```
 
@@ -242,12 +255,13 @@ triage: A `exec-compliance-answer-questionnaire` (delegated, sonnet/medium), B
 `/record-decision` (inline) -> no question up front -> A fills the form and
 returns `RESULT` with `pending_approvals: send the filled form to Acme` ->
 one AskUserQuestion at the end -> re-delegate same `task_id` with
-`Approved by titular (...)` -> `RESULT` -> `/close-run` with
-`{"delegated":[...]}` -> report:
+`Approved by titular (...)` -> `RESULT` -> `/close-run` with one log item
+(`exec-compliance-answer-questionnaire`, outcome `Acme security form answered
+and sent; SSO now mandatory.`) -> report:
 
 ```
 Done: formulário da Acme preenchido e enviado; decisão de SSO obrigatório registrada.
-Recorded: main-assistant-20261204-1706-acme-form-sso; exec-compliance-answer-questionnaire-20261204-1706-acme-form; decisions 2026-12-04.
+Recorded: 1 log line (Sheet); decision 2026-12-04 SSO mandatory.
 Needs you: nothing
 ```
 

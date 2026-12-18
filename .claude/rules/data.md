@@ -18,7 +18,7 @@ is fixed; extra per-run fields go as short JSON at the end of `summary`.
 Allowed values:
 - `log.trigger`: `chat` | `task` | `inbox`
 - `log.status`: `ok` | `partial` | `error`
-- `decisions.status`: `active` | `revoked`
+- `decisions.status`: `active` | `revoked` | `archived` (moved to its project's own decision log; not reversed)
 - `inbox.source`: `chat` | `dashboard` | `task`
 - `inbox.status`: `open` | `in_progress` | `done` | `manual` | `candidate`
 - `skills.status`: `active` | `paused` | `retired`
@@ -63,7 +63,7 @@ updates the same row (`version`, `updated`, `last_task_id`).
   stays neutral.
 
 Workers list key deliverables in their `RESULT` (`deliverables:` line);
-main-assistant passes them to its own `close-run`, which upserts them. A task
+main-assistant passes them to its own `close-run`, which writes them. A task
 run or a skill the titular invoked directly passes its own. main-assistant
 looks the registry up first when the titular asks for a past deliverable by
 name or keyword.
@@ -71,9 +71,6 @@ name or keyword.
 `ts` and `date` are ISO 8601 UTC (`2026-12-04T17:06:00Z`, `2026-12-04`).
 `task_id` is `<skill>-<YYYYMMDD>-<HHMM>-<slug>`; a second write with the same
 `task_id` updates the existing row instead of appending.
-
-Append with the connector's `append_values` on the tab's full column range;
-update by locating the `task_id` row with `get_values` then `update_values`.
 
 ## Repository mirror `ops/`
 
@@ -92,33 +89,52 @@ without the Sheet and headless runs can work offline:
 
 `ops/contexts/core.md` is the shared context; `ops/contexts/<role>.md` is the
 living context of each role, with a `## Learnings` section that `close-run`
-appends to. `ops/` is never hand-edited.
+appends to. `ops/` is never hand-edited: `bookkeep.py` writes it.
+
+## What the log and the decisions are for
+
+- **Log: one outcome line per skill per request.** The owner of the request
+  writes it (`close-run`); workers return a `log:` line instead. `summary` =
+  what changed for the titular in at most 200 chars (delivered, decided,
+  found, blocked), not the steps; its JSON tail carries `next` (the next
+  step), `you` (`true` when that step is the titular's), `request` (the
+  orchestrator `task_id`), `session` and skill keys. Several workers of the
+  same skill in one request share one line (`parts`). main-assistant has no
+  line of its own when it delegated. `status`: `ok` delivered, `partial` part
+  done or waiting, `error` nothing usable.
+- **Weekly summary.** `/digest` (`.claude/skills/digest/`) turns the log,
+  inbox, decisions and deliverables of a week into "delivered / waiting on
+  you / stuck / decided"; the dashboard's This week card shows the same.
+- **Decisions: the titular's record.** Direction, policy, ownership, scope,
+  budget, standing rules. Implementation choices of a project stay in its own
+  decision log; at most a milestone pointer lands here (`record-decision`
+  § Bar).
 
 ## Write order and failure
 
-1. Skill data (per `data-schema.yaml`: `data/`, its own Sheet, or Drive).
-2. Key deliverables, upserted by `deliverable_id` in `deliverables` and
-   `ops/deliverables.jsonl` (confidential rows: mirror only).
-3. Learnings, appended to `## Learnings` of `ops/contexts/<role>.md`.
-4. Decision, if any (`record-decision`).
-5. Proposals (procedure changes), as inbox rows with `status=candidate` and
-   `target_skill=manage-skill`.
-6. Exactly one log line.
-7. Commit, only when `top_level=true` (rule R9).
+All writes go through `.claude/skills/close-run/scripts/bookkeep.py`
+(`write`), never by hand:
 
-For each Sheet write: try the connector; on success also append to the mirror
-with `pending_sync=false`. If the connector is absent or the write fails, write
-the mirror line with `pending_sync=true` and drop a copy of the row in
-`ops/pending/<task_id>.<tab>[.<n>].json` (`<n>` when one run writes several
-rows to the same tab). `open-run` and `sync-mirror` flush `ops/pending/` when
-the connector is present, then delete the file and set `pending_sync=false`
-in the mirror. Only `log` rows carry a `pending_sync` field; for `decisions`,
-`inbox` and `deliverables` the pending file itself is the marker. A
-`confidential=true` deliverable never gets a pending file: it is mirror-only
-by design. Mirror appends are single
-lines, so parallel workers may append to the same file; the only shared file
-that is rewritten is `ops/contexts/<role>.md`, which is why items of one role
-run sequentially. The exact file shape is in
+1. Skill data (per `data-schema.yaml`: `data/`, its own Sheet, or Drive),
+   written by the skill itself.
+2. Learnings, only those that change how the skill acts next time, in
+   `## Learnings` of `ops/contexts/<role>.md`.
+3. Decision, if it passes the bar (`record-decision`).
+4. At the owner's close, one `write`: the request's log lines, key
+   deliverables (upserted by `deliverable_id`; confidential rows mirror
+   only) and proposals (inbox rows, `status=candidate`,
+   `target_skill=manage-skill`).
+5. Flush (owner only, connector present): `bookkeep.py plan`, one
+   `append_values` per tab plus one lookup and the updates when a row already
+   exists, `bookkeep.py done`.
+6. Commit, only when `top_level=true` (rule R9).
+
+Each write lands in the mirror and as `ops/pending/<task_id>.<tab>[.<n>].json`.
+The flush deletes the file and sets `pending_sync=false` on log lines; only
+`log` rows carry `pending_sync`, for the other tabs the pending file is the
+marker. A `confidential=true` deliverable never gets a pending file. The only
+shared file that is rewritten in place is `ops/contexts/<role>.md`, which is
+why items of one role run sequentially. File shapes:
 `.claude/skills/close-run/references/sheet-io.md`.
 
 ## Sensitive data (`data.sensitive_policy`)

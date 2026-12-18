@@ -25,11 +25,14 @@ Comparison detail: `references/compare.md`.
 ## Procedure
 
 1. **Open.** `/open-run` with skill `sync-mirror`, the given task_id/trigger
-   (default `chat`; `task` when run by a task). It flushes `ops/pending/`.
-   If mode is `mirror-only`, do step 4 (ops/skills.yaml and ops/agents.yaml
-   only), step 6 (mirror only) and steps 7 to 9,
-   and report `Sheet not reachable: reconciliation skipped`.
-2. **Flush again** if open-run left files in `ops/pending/` (one attempt).
+   (default `chat`; `task` when run by a task). Load the connector tools
+   (`<srv>__get_values,<srv>__append_values,<srv>__update_values,<srv>__batch_clear_values`)
+   with ToolSearch and probe `system!A1:B1` once. Unreachable: do step 4
+   (ops/skills.yaml and ops/agents.yaml only), step 6 (mirror only) and
+   steps 7 to 9, and report `Sheet not reachable: reconciliation skipped`.
+2. **Flush** `ops/pending/` in one batch: `bookkeep.py plan`, the batched
+   calls, `bookkeep.py done` (`.claude/skills/close-run/references/sheet-io.md`
+   § Flush).
 3. **Compare log, decisions, inbox, deliverables** per `references/compare.md`. Append Sheet
    rows missing from the mirror to the mirror files. Never delete or rewrite
    Sheet rows here, and never push mirror-only rows to the Sheet unless they

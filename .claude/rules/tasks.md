@@ -72,11 +72,10 @@ expected.
   the guard opens for the turn.
 - The skill still runs `/open-run` and `/close-run`, logs `trigger=task`, and
   commits once at `close-run` (it is the top-level run).
-- Cloud runs have the account's connectors and write to the Sheet directly.
-  Local headless runs (launchd, CI) usually have no connector, so they are
-  mirror-first: writes land in `ops/` and `ops/pending/` with
-  `pending_sync=true`, and the next connected `open-run` or `sync-mirror`
-  flushes them.
+- Every run is mirror-first: writes land in `ops/` and `ops/pending/`. A
+  cloud run has the account's connectors, so its close-run flushes them in
+  one batch. Local headless runs (launchd, CI) usually have no connector:
+  the queue waits for the next connected owner close or `sync-mirror`.
 - Nobody can approve an irreversible or external action in a task run. The
   skill records it in `inbox` with `status=manual` and a ready prompt, and
   stops there.

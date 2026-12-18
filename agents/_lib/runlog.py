@@ -88,7 +88,7 @@ def log_run(skill, task_id=None, status="ok", summary="", link="", agent=None, i
         print("[dry-run] log row: " + json.dumps(row, ensure_ascii=False))
         return row
     _append(os.path.join(ROOT, "ops", "log", now.strftime("%Y-%m") + ".jsonl"), row)
-    _pending(task_id, "log", "upsert", {"task_id": task_id}, row, row["ts"])
+    _pending(task_id, "log", "append", {"task_id": task_id}, row, row["ts"])
     return row
 
 

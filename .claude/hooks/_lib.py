@@ -317,7 +317,10 @@ def repo_top(d):
 
 
 def repo_branch(d):
-    return _git(d, "rev-parse", "--abbrev-ref", "HEAD")
+    """Current branch name, or '' for a detached HEAD. Uses symbolic-ref so an unborn
+    branch (a new repo before its first commit) still counts as that branch;
+    `rev-parse --abbrev-ref HEAD` fails there and read as detached."""
+    return _git(d, "symbolic-ref", "--short", "-q", "HEAD")
 
 
 def is_assistant_repo(d):
