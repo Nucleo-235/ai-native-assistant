@@ -51,6 +51,9 @@ Read them from the invoking prompt or the worker delegation block
    it has learnings). From each file take the `updated:` header value.
    List `ops/contexts/reference/*.md` without reading them: read one only
    when the request needs it (`core.md` § References says what each holds).
+   If `ops/contexts/archive/<role>.md` exists (older learnings rolled out of
+   the role context), never read it whole: `grep -i -m 20` it for two to four
+   keywords of the request and keep only the matching lines.
 5. **Data schema.** If `.claude/skills/<skill>/data-schema.yaml` exists, read it
    and keep the entities, fields and storage: the skill writes exactly that shape.
    Fields with `sensitive: true` are link-only.

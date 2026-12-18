@@ -28,6 +28,10 @@ data:
   sensitive_policy: link-only              # link-only | private-repo: where personal data may live
                                  # (see .claude/rules/data.md § Sensitive data)
 
+contexts:                        # ops/contexts/<role>.md, read in full by every run of that role
+  learnings_keep: 20             # newest Learnings kept there; older ones roll into
+                                 # ops/contexts/archive/<role>.md (bookkeep.py; 0 = never roll)
+
 storage:
   default: repo                  # default answer offered by manage-skill: repo | sheet | drive | none
 

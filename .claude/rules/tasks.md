@@ -1,3 +1,10 @@
+---
+paths:
+  - "tasks/**"
+  - ".claude/skills/manage-task/**"
+  - ".github/workflows/task-*.yml"
+---
+
 # Recurring task rules (R7 in detail)
 
 A task is a thin wrapper around one skill (or, for an agent, one script). It

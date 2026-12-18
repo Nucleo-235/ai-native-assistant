@@ -10,6 +10,7 @@ connector calls, the model runs them, `done` clears what was written.
                                     # inbox, decisions, revokes, learnings
   bookkeep.py plan                  # JSON: one append per tab + the few lookups
   bookkeep.py done FILE...          # delete flushed pending files, pending_sync=false
+  bookkeep.py compact [ROLE...]     # roll old learnings into ops/contexts/archive/
   bookkeep.py --self-test           # writes into a temp copy, never into ops/
 
 Batch shape (every key optional):
@@ -285,6 +286,65 @@ def write_revokes(items, out, warnings):
     open(path, "w").write("\n".join(lines))
 
 
+def learnings_keep():
+    """contexts.learnings_keep in config/assistant.yaml (default 20; 0 = never roll)."""
+    try:
+        text = open(p("config", "assistant.yaml")).read()
+    except OSError:
+        return 20
+    m = re.search(r"^contexts:\s*\n(?:[ \t]+.*\n)*?[ \t]+learnings_keep:\s*(\d+)", text, re.M)
+    return int(m.group(1)) if m else 20
+
+
+def roll_learnings(path, keep):
+    """Keep the newest `keep` entries of ## Learnings; append the older ones to
+    ops/contexts/archive/<role>.md (oldest first). Returns how many moved."""
+    if keep <= 0 or not os.path.exists(path):
+        return 0
+    text = open(path).read()
+    if "\n## Learnings" not in text:
+        return 0
+    head, tail = text.split("\n## Learnings", 1)
+    nxt = re.search(r"\n## ", tail)
+    body, rest = (tail[:nxt.start()], tail[nxt.start():]) if nxt else (tail, "")
+    entries, preamble = [], []
+    for line in body.split("\n")[1:]:
+        if line.startswith("- "):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+        else:
+            preamble.append(line)
+    if len(entries) <= keep:
+        return 0
+    old, new = entries[:-keep], entries[-keep:]
+    role = os.path.splitext(os.path.basename(path))[0]
+    arch = p("ops", "contexts", "archive", role + ".md")
+    os.makedirs(os.path.dirname(arch), exist_ok=True)
+    if not os.path.exists(arch):
+        open(arch, "w").write(
+            "# Archived learnings: %s\n\nOlder entries rolled out of ops/contexts/%s.md by "
+            "bookkeep.py (newest %d stay there). Grep this file for the request's keywords; "
+            "never read it whole. A learning that is still a standing rule belongs in that "
+            "file's Facts or Rules.\n\n" % (role, role, keep))
+    with open(arch, "a") as fh:
+        for e in old:
+            fh.write("\n".join(e).rstrip("\n") + "\n")
+    kept = "\n".join("\n".join(e).rstrip("\n") for e in new)
+    pre = "\n".join(preamble).strip("\n")
+    body = "\n" + (pre + "\n\n" if pre else "\n") + kept + "\n"
+    open(path, "w").write(head + "\n## Learnings" + body + rest)
+    return len(old)
+
+
+def cmd_compact(roles):
+    keep = learnings_keep()
+    files = ([p("ops", "contexts", r + ".md") for r in roles] if roles
+             else sorted(glob.glob(p("ops", "contexts", "*.md"))))
+    moved = {os.path.relpath(f, ROOT): roll_learnings(f, keep) for f in files}
+    print(json.dumps({"keep": keep, "moved": {k: v for k, v in moved.items() if v}}))
+
+
 def write_learnings(items, out, warnings):
     today = iso(now())[:10]
     for it in items:
@@ -302,6 +362,8 @@ def write_learnings(items, out, warnings):
         body = body.rstrip("\n") + "\n- %s (%s): %s\n" % (today, it["task_id"], it["text"].strip())
         open(path, "w").write(head + "\n## Learnings" + body + rest)
         out["learnings"].append(os.path.relpath(path, ROOT))
+        if roll_learnings(path, learnings_keep()):
+            out.setdefault("archived", []).append(os.path.relpath(path, ROOT))
 
 
 def cmd_write():
@@ -407,6 +469,15 @@ def self_test():
     cmd_done([os.path.relpath(f, tmp) for f in glob.glob(os.path.join(tmp, "ops/pending/*.json"))])
     print(open(os.path.join(tmp, "ops/decisions.md")).read())
     print(open(glob.glob(os.path.join(tmp, "ops/log/*.jsonl"))[0]).read())
+    ctx = os.path.join(tmp, "ops/contexts/y.md")
+    open(ctx, "w").write("updated: x\n\n## Facts\n\n- fact\n\n## Learnings\n\n"
+                         + "".join("- L%d\n  more %d\n" % (i, i) for i in range(25)) + "\n## After\n\nz\n")
+    assert roll_learnings(ctx, 20) == 5
+    kept = open(ctx).read()
+    arch = open(os.path.join(tmp, "ops/contexts/archive/y.md")).read()
+    assert "- L4\n  more 4" in arch and "- L5" not in arch and "- L5\n  more 5" in kept
+    assert "- L4" not in kept and "## After\n\nz" in kept and "- fact" in kept
+    assert roll_learnings(ctx, 20) == 0
     shutil.rmtree(tmp)
     print("self-test ok")
 
@@ -419,6 +490,8 @@ if __name__ == "__main__":
         cmd_plan()
     elif a[:1] == ["done"]:
         cmd_done(a[1:])
+    elif a[:1] == ["compact"]:
+        cmd_compact(a[1:])
     elif a[:1] == ["--self-test"]:
         self_test()
     else:

@@ -89,5 +89,8 @@
       "Edit(agents/**)"
     ],
     "defaultMode": "acceptEdits"
+  },
+  "env": {
+    "MAX_MCP_OUTPUT_TOKENS": "10000"
   }
 }
