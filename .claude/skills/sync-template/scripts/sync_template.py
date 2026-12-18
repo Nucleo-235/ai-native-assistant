@@ -31,7 +31,16 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+def _root():
+    """The assistant repository: the git top level of the current directory (so a
+    first sync can run this script from a copy), else the repo holding this file."""
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+
+
+ROOT = _root()
 LOCK = os.path.join(ROOT, "config", "template-lock.json")
 DEFAULT_REPO = "https://github.com/Nucleo-235/ai-native-assistant"
 MANIFEST = ".claude/skills/sync-template/manifest.txt"
