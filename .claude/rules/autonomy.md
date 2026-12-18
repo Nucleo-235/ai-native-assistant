@@ -31,13 +31,16 @@ worker does it; normally the titular does it from `INSTALL.md`.
 
 ## Bookkeeping never blocks
 
-- A denied or failed Sheet write in `close-run` or `record-decision` goes to
-  `ops/pending/` with `pending_sync=true`; the run goes on without asking. The
-  next connected `open-run` or `sync-mirror` flushes it.
+- Every bookkeeping write lands in `ops/` and `ops/pending/` first
+  (`bookkeep.py`); only the owner's `close-run` flushes to the Sheet. A failed
+  or denied flush leaves the queue for the next owner close or `sync-mirror`;
+  the run goes on without asking.
 - A denied or failed commit or push is left local and reported in
   `Needs you`; the run goes on.
-- Decisions: `record-decision` runs inside a worker's close-run. A decision
-  the titular approved and that is clear is recorded there; an unclear or
+- Decisions: `record-decision` runs inside a worker's close-run. Only
+  decisions at the titular's level pass its bar; project implementation
+  choices are skipped. One the titular approved and that is clear is
+  recorded there; an unclear or
   unapproved one is not recorded and goes to `pending_approvals`
   (`record decision: ...`), asked in the end round, recorded by
   main-assistant inline.

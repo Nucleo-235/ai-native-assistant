@@ -3,16 +3,15 @@ name: open-run
 description: >-
   Run protocol, step 1. Opens every skill run of this assistant: validates
   config/assistant.yaml, loads ops/system.yaml and the core and role
-  contexts, reads the calling skill's data-schema.yaml, detects whether the
-  Google Sheets connector is available (online vs mirror-only), flushes
-  ops/pending/, and prints the opening state. Use as the first step of every
+  contexts and reads the calling skill's data-schema.yaml. Never touches the
+  Sheet: the owner of the request flushes once, at close-run. Use as the first step of every
   role, function and system skill run, inside workers and task runs alike.
   Does not log anything and does not close the run (that is /close-run).
 user-invocable: true
 disable-model-invocation: false
 metadata:
   kind: system
-  requires: [google-sheets]
+  requires: []
 ---
 
 # open-run
@@ -32,6 +31,7 @@ Read them from the invoking prompt or the worker delegation block
 | `task_id` | no | generated (step 1) |
 | `trigger` | no | `chat` (`chat` \| `task` \| `inbox`) |
 | `role` | no | `metadata.role` of the calling skill, if any |
+| `top_level` | no | `false` inside a worker or an inline callee; else `true` |
 
 ## Procedure
 
@@ -54,31 +54,27 @@ Read them from the invoking prompt or the worker delegation block
 5. **Data schema.** If `.claude/skills/<skill>/data-schema.yaml` exists, read it
    and keep the entities, fields and storage: the skill writes exactly that shape.
    Fields with `sensitive: true` are link-only.
-6. **Mode.** Load the connector tools with ToolSearch
-   `select:<mcp_server>__get_values,<mcp_server>__append_values,<mcp_server>__update_values`.
-   - Tools returned: call `get_values` on `system!A1:B1` once as a probe (one
-     retry). Success = mode `online`; failure = `mirror-only`.
-   - Tools not returned = `mirror-only` (normal in headless task runs).
-7. **Flush.** If mode is `online` and `ops/pending/` holds `*.json` files, flush
-   them as described in `sheet-io.md` § Flush. Count flushed and left. If the
-   connector fails during the flush, switch mode to `mirror-only` for the run.
+6. **Pending.** Count `ops/pending/*.json` (`ls`, no read). Nothing else:
+   no connector probe, no flush. The owner's close-run (and `/sync-mirror`)
+   flushes everything in one batch; an inner run never touches the Sheet.
+7. **Inner run** (`top_level=false`): skip steps 3 and 6; keep `core.md`,
+   the role context and the data schema (a worker does not share its
+   caller's context).
 8. **Print the opening state** (exactly this block, values filled):
 
 ```
 OPENING STATE
-mode: online | mirror-only
 task_id: <task_id>
 trigger: <trigger>
 skill: <skill>
 contexts: core.md (updated <date|none>), <role>.md (updated <date|none|missing>)
 data_schema: <entity names | none>
-pending: flushed <n>, left <m>
+pending: <n> waiting for the owner's flush
 ```
 
-The calling skill carries `mode`, `task_id` and `trigger` to `/close-run`.
+The calling skill carries `task_id`, `trigger` and `top_level` to `/close-run`.
 
 ## Failure rules
 
 - Missing config values stop the run (no log line: nothing ran).
 - Any other missing file is reported in the block, not fatal.
-- Never retry a connector call more than once.

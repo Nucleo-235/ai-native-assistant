@@ -11,7 +11,9 @@ empty cells to `""`.
   with `pending_sync: false`. Report `log appended to mirror: <task_id>`.
 - Mirror only, `pending_sync: true`, no pending file: report
   `log pending without file: <task_id>` (do not push it).
-- Mirror only, `pending_sync: false`: report `log missing in Sheet: <task_id>`.
+- Mirror only, `trigger` other than `task`: expected (chat and inbox lines
+  are repo-only by design); not a divergence.
+- Mirror only, `trigger: task`, `pending_sync: false`: report `log missing in Sheet: <task_id>`.
 - Both, cells differ: report `log differs: <task_id> (<columns>)`.
 - Same task_id twice in the Sheet: report `log duplicate in Sheet: <task_id>`.
 
@@ -45,8 +47,10 @@ empty cells to `""`.
 - Sheet only: append the JSON line to `ops/deliverables.jsonl`. Report it.
 - Mirror only with `confidential: true`: expected (mirror-only by design);
   not a divergence.
-- Mirror only, not confidential, no pending file: report
-  `deliverable missing in Sheet: <id>`.
+- Mirror only with `status: proposed`: expected (only confirmed deliverables
+  reach the Sheet); not a divergence.
+- Mirror only, confirmed or obsolete, not confidential, no pending file:
+  report `deliverable missing in Sheet: <id>`.
 - In the Sheet while the mirror says `confidential: true`: report
   `confidential deliverable in Sheet: <id>` (remove the Sheet row by hand).
 - Both, cells differ: report `deliverable differs: <id> (<columns>)`.

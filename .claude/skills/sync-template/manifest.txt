@@ -1,0 +1,39 @@
+# Template-owned paths: sync-template merges these from the template into an
+# assistant built from it. Everything else belongs to the assistant (its
+# config, skills with its prefix, tasks, agents, panels, ops/ and data/).
+# One glob per line; `**` matches across folders; `!` excludes.
+
+CLAUDE.md
+README.md
+.gitignore
+.claude/settings.json
+.claude/hooks/**
+.claude/rules/**
+.claude/agents/**
+.claude/skills/close-run/**
+.claude/skills/digest/**
+.claude/skills/main-assistant/**
+.claude/skills/manage-agent/**
+.claude/skills/manage-skill/**
+.claude/skills/manage-task/**
+.claude/skills/open-run/**
+.claude/skills/process-inbox/**
+.claude/skills/record-decision/**
+.claude/skills/setup-assistant/**
+.claude/skills/sync-mirror/**
+.claude/skills/sync-template/**
+agents/README.md
+agents/_lib/**
+config/guard.json
+config/model-policy.yaml
+dashboard/README.md
+dashboard/index.html
+docs/**
+tasks/README.md
+tasks/runners/**
+templates/**
+
+# never synced, even if a glob above matched
+!config/assistant.yaml
+!dashboard/panels.yaml
+!**/__pycache__/**

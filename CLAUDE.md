@@ -31,7 +31,7 @@ run inside a skill (the role skill, if nothing more specific fits).
 delegates `<prefix>-*` skills to the `worker` subagent with the `model` and
 `effort` declared in that skill's frontmatter. System skills (`manage-skill`,
 `manage-task`, `manage-agent`, `record-decision`, `process-inbox`,
-`sync-mirror`, `setup-assistant`) run inline, because they ask the titular
+`sync-mirror`, `setup-assistant`, `digest`, `sync-template`) run inline, because they ask the titular
 questions and subagents cannot. `manage-agent` delegates planning and building
 to the `agent-planner` and `agent-builder` subagents. A worker plans its run, does every step it may take alone,
 prepares the ones that need approval and returns them in `pending_approvals`
@@ -40,18 +40,26 @@ changes the whole plan, or `RE-DELEGATE: <skill>`; main-assistant handles all
 three.
 
 **R4. Run protocol.** Every skill run opens with `/open-run` and closes with
-`/close-run`. Exactly one log line per `task_id`. main-assistant generates the
+`/close-run`. The log answers "what changed for the titular": the owner of
+the request (main-assistant in chat, a task run, a skill invoked directly)
+writes one outcome line per skill that did work, with the next step; workers
+write none and return a `log:` line. main-assistant generates the
 `task_id` and passes it to the worker; a worker that returns `NEEDS_INPUT` does
-not close the run. Decisions are recorded with `record-decision`. Recording
+not close the run. Decisions are recorded with `record-decision`, only at the
+titular's level (project implementation choices stay in the project's own
+decision log). Bookkeeping is written by `close-run/scripts/bookkeep.py`. The
+log lives in `ops/log/`; the Sheet only gets inbox rows, decisions, confirmed
+deliverables and task/agent run lines, flushed by the owner in one batch. Recording
 never blocks the work: a log, mirror, decision or commit write that is denied
 or fails falls back (`ops/pending/`, local commit) and the run goes on without
 asking. Irreversible or external actions need the titular's explicit OK; in
 unattended runs they become inbox items with `status=manual` and a
 ready-to-paste prompt.
 
-**R5. Data.** Sheet first, `ops/` mirror second. A Sheet write that fails goes
-to `ops/pending/` with `pending_sync=true` and is flushed by the next
-`open-run` or `sync-mirror`. Credentials and third-party documents never
+**R5. Data.** Mirror first, Sheet only for what the titular acts on: every
+write lands in `ops/`; inbox rows, decisions, confirmed deliverables and
+task/agent run lines also go to `ops/pending/`, and the owner's `close-run`
+(or `sync-mirror`) flushes that queue in one batch; what fails stays queued. Credentials and third-party documents never
 enter the Sheet, `ops/` or `data/`; only links do. Personal data follows
 `data.sensitive_policy`: `link-only` (default) keeps it out everywhere;
 `private-repo` allows it in `ops/contexts/` and repo-stored `data/` when the
@@ -152,7 +160,9 @@ written in English. Replies to the titular follow `language` in
 | What | Where |
 |---|---|
 | Configuration | `config/assistant.yaml`, `config/model-policy.yaml` |
-| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant}` |
+| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant,digest,sync-template}` |
+| Bookkeeping script | `.claude/skills/close-run/scripts/bookkeep.py` (every ops/ write, the batched Sheet flush) |
+| Template sync | `.claude/skills/sync-template/` (`manifest.txt`, `config/template-lock.json`) |
 | Role and function skills | `.claude/skills/<prefix>-*` |
 | Skill templates | `templates/skills/{role,function}/` |
 | Operational mirror | `ops/` (log, decisions, inbox, deliverables, system, pending, contexts) |

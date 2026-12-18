@@ -79,7 +79,7 @@ dialog. Three things matter:
    `auto_push: true` for any installation that runs in the cloud.
 2. **Connectors.** The account's connectors (Google Sheets, Drive, the
    artifacts connector) are available in cloud sessions and cloud tasks, so
-   those runs write to the Sheet directly (`open-run` reports `online`).
+   those runs flush to the Sheet at their close.
    Mirror-first mode only applies to local headless runs (launchd, CI)
    where no connector is configured.
 3. **Runner.** `launchd` is for this Mac only. Cloud tasks use
@@ -96,4 +96,11 @@ rows with `status=manual` and a ready prompt, and `manage-skill` records a
 For launchd or CI, `claude -p` must find the skills (never pass `--bare`) and
 needs a permission mode or an allow-list (`tasks/README.md`). The Sheets
 connector is usually absent there; runs write to `ops/` and `ops/pending/`,
-and the next chat `open-run` or `/sync-mirror` flushes them to the Sheet.
+and the next owner close with the connector, or `/sync-mirror`, flushes them
+to the Sheet in one batch.
+
+## Assistants built from this template
+
+Copy the template, run `/setup-assistant`, and keep it current with
+`!maintenance /sync-template` (`docs/faq.md`). `config/template-lock.json`
+records the template commit last merged.

@@ -30,11 +30,14 @@ and in `ops/`.
    invokes its skill directly (`/<skill> <args>`), which the guard accepts
    because the prompt names an existing skill.
 2. **Protocol.** `open-run` loads config, `ops/system.yaml`, the shared and
-   role contexts, the skill's `data-schema.yaml`, detects whether the Sheets
-   connector is present, and flushes `ops/pending/`. `close-run` writes skill
-   data, learnings, the decision (via `record-decision`) and exactly one log
-   line, Sheet first and mirror second, and commits when it is the top-level
-   run.
+   role contexts and the skill's `data-schema.yaml`; it never calls the
+   Sheet. A worker's `close-run` keeps only learnings and decisions that
+   pass their bar and returns a `log:` line. The owner of the request
+   (main-assistant, a task run, a directly invoked skill) writes one outcome
+   line per skill, the deliverables and the inbox candidates with one
+   `bookkeep.py write`, flushes the queue to the Sheet in one batch
+   (`bookkeep.py plan` / `done`) and commits. `/digest` reads the mirror
+   into a weekly summary.
 3. **Skills.** Role skills hold the general context of a function and index
    their function skills and any pre-existing skills. Function skills hold one
    procedure. Only `manage-skill` writes them; it asks for the model tier, the

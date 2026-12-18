@@ -1,5 +1,10 @@
 # Sheet I/O: shared mechanics for open-run, close-run, record-decision, sync-mirror
 
+The model does not write these files by hand: `scripts/bookkeep.py` writes the
+mirror and the pending files (`write`), groups pending files into the fewest
+connector calls (`plan`) and clears them after the flush (`done`). This file
+is the reference for the shapes the script writes and for `sync-mirror`.
+
 All Sheet access goes through the Google Sheets connector named in
 `config/assistant.yaml` (`sheets.mcp_server`, written `<srv>` below) on the
 spreadsheet `sheets.spreadsheet_id` (written `<sid>`). Rules: `.claude/rules/data.md`.
@@ -30,10 +35,15 @@ values are `""`, never omitted. Booleans are `true`/`false` (JSON) and
 - Update one row: `<srv>__update_values {spreadsheetId: <sid>, range: "<tab>!A<n>:<last><n>", values: [[...row]]}`
 - Clear: `<srv>__batch_clear_values {spreadsheetId: <sid>, ranges: ["<tab>!A2:<last>"]}`
 
-## Upsert by task_id (log)
+## Log rows: append, upsert only when needed
 
-1. `get_values` on `log!D:D`. Find the first index `i` whose value equals the task_id.
-2. Found: `update_values` on `log!A<i+1>:K<i+1>`. Not found: `append_values` on `log!A:K`.
+One log line per skill per request, written once by the owner of the request,
+in `ops/log/`. Only `trigger=task` lines (recurring tasks and agents) are
+queued for the Sheet; chat and inbox lines are repo-only (`pending_sync:
+false`, no pending file). A queued log row is almost always new. `bookkeep.py write` marks it `op: append`
+when its `task_id` is not in the mirror yet, and `op: upsert` only when it is
+(a re-run with the same `task_id`). An upsert reads `log!D:D` once per flush
+and updates the matching row, or appends when none matches.
 
 ## Upsert by deliverable_id (deliverables)
 
@@ -78,30 +88,36 @@ already exists (for example two decisions in one run), add a counter:
 ```
 
 `op` values:
-- `upsert` (log): match `key.task_id` as above.
+- `append` (log, new task_id) and `upsert` (log, task_id seen before): § Log rows.
 - `upsert` (deliverables): `key` is `{"deliverable_id"}`; match it as in
   § Upsert by deliverable_id (step 3; the merge is already in `row`).
 - `append` (decisions, inbox): append the row.
 - `update` (decisions revocation): `key` is `{"date","skill","decision"}`; find the
   row with those three cells equal and rewrite it with `row`.
 
-## Flush (used by open-run and sync-mirror)
+## Flush (owner close-run and sync-mirror)
 
-For each file in `ops/pending/*.json`, oldest `created` first:
-1. If `tab` is `log`, set `row.pending_sync` to `false` before writing.
-2. Apply `op` to `tab` (one retry). On failure stop flushing; leave this and the
-   remaining files in place and report the count left.
-3. On success delete the file. If `tab` is `log`, rewrite the matching line of
-   `ops/log/<YYYY-MM of row.ts>.jsonl` (same task_id) with `"pending_sync": false`.
-   `decisions`, `inbox` and `deliverables` mirrors have no pending_sync field;
-   deleting the file is the whole state change.
+1. `python3 .claude/skills/close-run/scripts/bookkeep.py plan` prints, per tab:
+   `range`, `append` (rows in column order, `pending_sync` already FALSE),
+   `append_files`, `lookup` (the key range to read, or null) and `updates`
+   (`key`, `row`, `file`, `if_missing`).
+2. Per tab: one `append_values` with every `append` row; when `updates` is not
+   empty, one `get_values` on `lookup`, then one `update_values` per matched
+   row (`append` the row when unmatched and `if_missing` is `append`).
+   Decisions updates match on the first three cells (date, skill, decision).
+3. `bookkeep.py done <files>` deletes the flushed files and sets
+   `pending_sync=false` on their log mirror lines. On a failed call (one
+   retry) stop: the files left wait for the next flush.
+
+A typical request flushes with two to four connector calls in total, whatever
+the number of workers.
 
 ## Mirror files
 
 | Tab | Mirror | Write rule |
 |---|---|---|
 | log | `ops/log/YYYY-MM.jsonl` (month of `ts`) | one JSON object per line, the 11 keys in column order; same task_id replaces the line |
-| decisions | `ops/decisions.md` | `- YYYY-MM-DD · <skill> · <status> · <decision> · <rationale_link>`, newest last; remove the line `No decisions yet.` on first write |
+| decisions | `ops/decisions.md` | `- YYYY-MM-DD · <skill> · <status> · <decision> · <rationale_link>`, newest last; `status` is `active`, `revoked` or `archived` |
 | inbox | `ops/inbox.jsonl` | one JSON object per line, the 6 keys in column order |
 | system | `ops/system.yaml` | flat `key: value` map |
 | skills | `ops/skills.yaml` | `skills:` list of objects with the 10 keys |

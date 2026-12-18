@@ -160,10 +160,14 @@ tr.pick{cursor:pointer}tr.pick:hover td{background:var(--sub)}
     <div class="sec-head"><h2>Needs you <span style="font-weight:400;font-size:13px;color:var(--muted)">· Details opens the item, its runs and its session</span></h2><button class="link" type="button" data-go="inbox">Open the inbox ↓</button></div>
     <div id="needs"></div>
   </div>
+  <div class="card" style="margin-top:14px" id="week-card">
+    <div class="sec-head"><h2>This week <span style="font-weight:400;font-size:13px;color:var(--muted)">· task and agent runs, decisions; the full week (chat runs included) with /digest</span></h2></div>
+    <div class="glance c2" id="week"></div>
+  </div>
 </section>
 
 <section class="band sec" id="runs" style="padding-top:0"><div class="card">
-  <div class="sec-head"><h2>Runs</h2><div class="src" id="runs-src"></div></div>
+  <div class="sec-head"><h2>Task and agent runs <span style="font-weight:400;font-size:13px;color:var(--muted)">· chat runs stay in the repo log (ops/log/, /digest)</span></h2><div class="src" id="runs-src"></div></div>
   <div class="glance c2">
     <div class="g wide"><h3 id="runs-daily-h">Runs per day, last 30 days</h3><div id="runs-daily"></div></div>
     <div class="g"><h3>By skill, last 30 days <span style="font-weight:400">(click to filter)</span></h3><div id="runs-by-skill"></div></div>
@@ -270,6 +274,7 @@ const CONFIG = {
   repoUrl: "{{repo_url}}",            // https URL of the assistant repository (git remote origin); placeholder -> no repo links
   repoBranch: "{{repo_branch}}",      // git.ops_branch: where ops/ mirror files live
   routingSkills: ["main-assistant"],  // left out of "by skill" charts: they wrap the delegated runs
+  quietSkills: ["sync-mirror"],       // bookkeeping runs: counted, not listed in This week
 };
 const TABS = ["log", "decisions", "inbox", "system", "skills", "agents"];
 const OPTIONAL_TABS = ["agents"];   // absent until the first /sync-mirror after upgrading; never blocks the rest of the page
@@ -778,7 +783,7 @@ function renderTiles() {
   $("tiles").replaceChildren(
     tile("Needs you", String(needs.length + agentReview),
       `${needs.filter(r => r.status === "open").length} open · ${needs.filter(r => r.status === "manual").length} manual · ${agentReview} agent reviews`, { hot: needs.length + agentReview > 0 }),
-    tile("Runs this week", String(week.length), [el("span", { class: delta >= 0 ? "delta-up" : "delta-down", text: (delta >= 0 ? "▲ " : "▼ ") + Math.abs(delta) }), ` vs same point last week (${prev})`]),
+    tile("Task runs this week", String(week.length), [el("span", { class: delta >= 0 ? "delta-up" : "delta-down", text: (delta >= 0 ? "▲ " : "▼ ") + Math.abs(delta) }), ` vs same point last week (${prev})`]),
     tile("Success, 30 days", l30.length ? Math.round(ok30 / l30.length * 100) + "%" : "—",
       `${l30.filter(r => r.status === "partial").length} partial · ${l30.filter(r => r.status === "error").length} error of ${l30.length}`),
     tile("Last run", last ? last.skill || "—" : "—", last ? [ago(tsOf(last)), " · ", pill(last.status)] : "No runs logged yet", { txt: true }),
@@ -807,6 +812,59 @@ function inboxItem(r, { compact = false } = {}) {
     rowSource("ops/inbox.jsonl", r.ts, "Mirror: ops/inbox.jsonl"),
   ]);
   return el("div", { class: "item" }, [req, foot]);
+}
+// ---- This week: same reading as .claude/skills/digest/scripts/digest.py
+function weekLines() {
+  const since = Date.now() - 7 * DAY, byId = new Map(), requestOf = {};
+  for (const r of rows("log")) if (tsOf(r) >= since && r.task_id) byId.set(r.task_id, r);   // newest line per task_id
+  for (const r of byId.values()) for (const t of (summaryJson(r).delegated || [])) requestOf[t] = r.task_id;
+  const folded = new Map();
+  for (const r of [...byId.values()].sort((a, b) => tsOf(a) - tsOf(b))) {
+    const j = summaryJson(r);
+    if (CONFIG.routingSkills.includes(r.skill) && (j.delegated || []).length) continue;   // old wrapper lines
+    if (r.skill === "process-inbox") continue;
+    const key = (j.request || requestOf[r.task_id] || r.task_id) + "|" + r.skill;
+    const parts = folded.has(key) ? folded.get(key).parts + 1 : 1;
+    folded.delete(key);
+    folded.set(key, { r, j, parts, text: splitSummary(r.summary).text });
+  }
+  return [...folded.values()].filter(x => !CONFIG.quietSkills.includes(x.r.skill)).reverse();
+}
+function weekItem(x) {
+  return el("div", { class: "item" }, [
+    clampable(x.text || x.r.task_id, true),
+    el("div", { class: "foot" }, [
+      el("button", { type: "button", class: "small", text: "Details", onclick: () => openRun(x.r) }),
+      el("span", { text: x.r.skill + (x.parts > 1 ? ` · ${x.parts} runs` : "") }),
+      el("span", { text: ago(tsOf(x.r)) }),
+      x.j.next ? el("span", { class: "note", text: "next: " + x.j.next }) : null,
+      linkIcon(x.r.link, "Open output"),
+    ]),
+  ]);
+}
+function weekColumn(title, list, empty, limit = 6) {
+  return el("div", { class: "g" }, [el("h3", { text: `${title} (${list.length})` }),
+    ...(list.length ? list.slice(0, limit).map(weekItem) : [el("p", { class: "empty", text: empty })]),
+    list.length > limit ? el("div", { class: "more", text: `${list.length - limit} more in the run log.` }) : null]);
+}
+function renderWeek() {
+  const box = $("week");
+  if (!state.ready) { box.replaceChildren(el("p", { class: "empty", text: "Loading…" })); return; }
+  const lines = weekLines();
+  const you = lines.filter(x => x.j.you === true);
+  const stuck = lines.filter(x => x.j.you !== true && (x.r.status === "error" || x.r.status === "partial"));
+  const done = lines.filter(x => x.j.you !== true && x.r.status === "ok");
+  const since = Date.now() - 7 * DAY;
+  const decided = newestFirst(rows("decisions").filter(d => d.status === "active" && tsOf(d) >= since - DAY));
+  box.replaceChildren(
+    weekColumn("Waiting on you", you, "Nothing from this week's runs."),
+    weekColumn("Stuck", stuck, "Nothing stuck."),
+    weekColumn("Delivered", done, "Nothing delivered yet this week."),
+    el("div", { class: "g" }, [el("h3", { text: `Decided (${decided.length})` }),
+      ...(decided.length ? decided.slice(0, 6).map(d => el("div", { class: "item" }, [clampable(d.decision, true),
+        el("div", { class: "foot" }, [el("span", { text: d.date }), el("span", { text: d.skill }), linkIcon(d.rationale_link, "Rationale")])]))
+        : [el("p", { class: "empty", text: "No new decisions." })])]),
+  );
 }
 function renderNeeds() {
   const box = $("needs");
@@ -1130,7 +1188,7 @@ function renderPanels() {
 }
 
 function renderAll() {
-  renderBanner(); renderJump(); renderTiles(); renderNeeds();
+  renderBanner(); renderJump(); renderTiles(); renderNeeds(); renderWeek();
   renderRunsGlance(); renderLogFilters(); renderLog();
   renderInbox(); renderDecisions(); renderPanels(); renderSkills(); renderAgents();
 }

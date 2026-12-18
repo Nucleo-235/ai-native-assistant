@@ -62,11 +62,12 @@ prepare it and return it in pending_approvals; return one of the result blocks b
     run. main-assistant asks the titular and re-delegates with the same
     `task_id` and the answer appended to `context`.
   - `RE-DELEGATE: <skill-name>` followed by why. main-assistant delegates to
-    that skill with a new `task_id` and logs the hop in its own summary.
+    that skill with a new `task_id`; the skill that did the work gets the log line.
 
 System skills run inline via `Skill(...)` because they need
 `AskUserQuestion`: `manage-skill`, `manage-task`, `manage-agent`,
-`record-decision`, `process-inbox`, `sync-mirror`, `setup-assistant`.
+`record-decision`, `process-inbox`, `sync-mirror`, `setup-assistant`,
+`digest`, `sync-template`.
 
 ## When nothing covers the request
 

@@ -53,8 +53,10 @@ never does an item's work itself.
    dashboard (`.claude/rules/data.md` § Inbox rows).
 5. `/close-run` with `status` (`ok`, `partial` if any row is manual or
    errored), summary
-   `Processed <n> inbox rows. {"done":[...ts],"manual":[...ts],"errors":[...ts],"delegated":["<orchestrator task_ids>"]}`.
-   This run is top-level: `/close-run` commits `ops/` and `data/` once
+   `Processed <n> inbox rows: <d> done, <m> waiting for you. {"done":[...ts],"manual":[...ts],"errors":[...ts]}`.
+   Each main-assistant call already wrote its skills' log lines to the
+   mirror. This run is the owner: `/close-run` (`top_level=true`) flushes
+   every pending row in one batch and commits `ops/` and `data/` once
    (`ops: process-inbox <task_id>`) when `git.auto_commit` is true.
 6. Report in three lines in `language`: `Done:` / `Recorded:` / `Needs you:`
    (list `manual` rows with their prompts).

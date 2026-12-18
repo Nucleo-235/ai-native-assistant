@@ -14,3 +14,6 @@ tasks/runners/out/
 # Never commit secrets or downloaded third-party documents
 **/secrets/
 **/private/
+
+# Python bytecode from hooks
+__pycache__/
