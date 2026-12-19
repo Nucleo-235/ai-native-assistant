@@ -56,7 +56,9 @@
     ".claude/agents/",
     "CLAUDE.md",
     "config/",
-    "templates/"
+    "templates/",
+    "AGENTS.md",
+    ".agents/"
   ],
   "protected_path_owners": {
     "config/assistant.yaml": [

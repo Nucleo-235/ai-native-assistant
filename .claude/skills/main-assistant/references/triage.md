@@ -35,6 +35,7 @@ item). Keep the titular's own words for each item; they go verbatim into the
 | reconcile Sheet and `ops/`, republish the dashboard, push | `/sync-mirror` |
 | first-run configuration | `/setup-assistant` |
 | weekly summary, "what is waiting on me", "what happened this week", "o que está parado" | `/digest` |
+| sync or check the Antigravity view, "prepara para usar o antigravity", before switching to Antigravity | `/sync-antigravity` |
 | pull template changes, send an improvement to the template (needs a `!maintenance` turn) | `/sync-template` |
 
 4. Skills installed outside the repo (user `~/.claude/skills/`, plugins): use

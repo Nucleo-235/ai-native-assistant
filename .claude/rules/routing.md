@@ -67,7 +67,7 @@ prepare it and return it in pending_approvals; return one of the result blocks b
 System skills run inline via `Skill(...)` because they need
 `AskUserQuestion`: `manage-skill`, `manage-task`, `manage-agent`,
 `record-decision`, `process-inbox`, `sync-mirror`, `setup-assistant`,
-`digest`, `sync-template`.
+`digest`, `sync-template`, `sync-antigravity`.
 
 ## When nothing covers the request
 
@@ -92,6 +92,7 @@ A request for an agent or an automation goes to `manage-agent`, which calls
 | `inject-rules.sh` | UserPromptSubmit | Resets the per-turn skill list (a subagent report or a background-task notice is not a new turn: it leaves the list as is); records `/<skill>` prompts that match an existing skill folder, and the `!direct` / `!maintenance` prefixes |
 | `mark-skill.sh` | PostToolUse(Skill) | Records the invoked skill |
 | `approval-mark.py` | PostToolUse(AskUserQuestion) | Writes a short-lived approval token when the titular answers `Approve` to a `[gate:<task_id>]` question (R10) |
+| `antigravity-sync.py` | SessionStart, PostToolUse(Write/Edit/Bash), PreToolUse(Bash) | Regenerates `AGENTS.md` and `.agents/` (`scripts/sync-antigravity.py`) at session start and when `CLAUDE.md`, `.claude/rules/` or `templates/antigravity/adapter.md` change; stages them at every `git commit` in this repository; after an edit of a `SKILL.md`, reports a description over the limit (`skills.md` § Description). Never blocks |
 | `route-guard.sh` | PreToolUse(everything but Skill) | Denies until a skill ran this turn (skipped under `!direct` and inside subagents); denies Write/Edit under `.claude/skills/`, `tasks/` and `agents/` unless `manage-skill`/`manage-task`/`manage-agent` ran; in the assistant repo allows git commit/push to the protocol skills, or as checkpoints from any running skill on a non-ops branch (never pushed to the ops branch, never forced); in code repos allows them to a running skill with a fresh `[gate]` approval, on a non-protected branch, never forced (`code_repo_git`); everything skipped under `!maintenance` |
 
 State file: `${TMPDIR:-/tmp}/ai-native-assistant/<session_id>.state`.

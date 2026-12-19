@@ -5,6 +5,8 @@
 
 CLAUDE.md
 README.md
+AGENTS.md
+.agents/**
 .gitignore
 .claude/settings.json
 .claude/hooks/**
@@ -20,6 +22,7 @@ README.md
 .claude/skills/process-inbox/**
 .claude/skills/record-decision/**
 .claude/skills/setup-assistant/**
+.claude/skills/sync-antigravity/**
 .claude/skills/sync-mirror/**
 .claude/skills/sync-template/**
 agents/README.md
@@ -29,6 +32,7 @@ config/model-policy.yaml
 dashboard/README.md
 dashboard/index.html
 docs/**
+scripts/sync-antigravity.py
 tasks/README.md
 tasks/runners/**
 templates/**

@@ -64,8 +64,9 @@ given). Read `config/assistant.yaml` (`prefix`, `language`, `storage.default`,
    `.claude/skills/<name>/` (SKILL.md and data-schema.yaml).
 2. Replace `{{prefix}}`, `{{role}}`, `{{function}}`, `{{display_name}}`; keep
    `{{model}}`, `{{effort}}`, `{{tier}}` until intake answers.
-3. Write the body: description (trigger-rich, English, with a "Not for"
-   clause), Scope, Not in scope, Context, Procedure, Data rules, What to log.
+3. Write the body: description (trigger-rich, English, with a short "Not
+   for" clause; at most 1024 characters, aim for 600, what and when in the
+   first 200: `.claude/rules/skills.md` § Description), Scope, Not in scope, Context, Procedure, Data rules, What to log.
    Remove the HTML guidance comments. Long variants go to `references/*.md`.
 4. Propose the data model: entities, `one_row_per`, fields with types,
    `sensitive` flags, retention (see `references/data-schema.md`).
@@ -162,6 +163,9 @@ result that `/sync-mirror` must republish the dashboard.
 ### 10. Validate (all must pass before committing)
 
 - [ ] Name matches `^<prefix>-[a-z0-9]+(-[a-z0-9]+)*$`, folder name == `name`.
+- [ ] `python3 scripts/sync-antigravity.py --skills .claude/skills/<name>/SKILL.md`
+      reports no `ERROR` (description at most 1024 characters); a `warn` over
+      600 is shortened unless the titular asked to keep it.
 - [ ] Frontmatter has `name`, `description`, `model` (haiku|sonnet|opus|fable),
       `effort` (low|medium|high|xhigh|max), `metadata.kind` (role|function),
       `prefix`, `role`, `function` (function skills only), `tier`, `context`,

@@ -37,7 +37,8 @@ R6, R7 or R11 otherwise).
   delegates `<prefix>-*` skills to the `worker` subagent with the skill's
   frontmatter `model` and `effort`. System skills (`manage-skill`,
   `manage-task`, `manage-agent`, `record-decision`, `process-inbox`,
-  `sync-mirror`, `setup-assistant`, `digest`, `sync-template`) run inline. A
+  `sync-mirror`, `setup-assistant`, `digest`, `sync-template`,
+  `sync-antigravity`) run inline. A
   worker returns `RESULT` (with `pending_approvals`), rarely `NEEDS_INPUT` or
   `RE-DELEGATE`. Detail: `routing.md`.
 - **R4. Run protocol.** Every skill run opens with `/open-run` and closes with
@@ -78,6 +79,15 @@ R6, R7 or R11 otherwise).
 **Escape hatch.** `!maintenance` as the first word turns the guard off for
 that turn; `ASSISTANT_GUARD=off` for the whole session. Only for boilerplate
 maintenance (rules, hooks, templates, system skills), never operational work.
+
+**Antigravity.** `AGENTS.md` and `.agents/` are generated for Google
+Antigravity by `scripts/sync-antigravity.py` from this file,
+`.claude/rules/` and `templates/antigravity/adapter.md`; skills are read in
+place from `.claude/skills/`. The `antigravity-sync.py` hook regenerates
+them at session start and after any edit to those sources, and stages them at
+every `git commit`: never edit them by hand. `/sync-antigravity` does it on
+demand, commits and pushes (before switching to Antigravity). Detail:
+`docs/antigravity.md`.
 
 ## Enforcement
 
@@ -128,7 +138,7 @@ follow `language` in `config/assistant.yaml`.
 | What | Where |
 |---|---|
 | Configuration | `config/assistant.yaml`, `config/model-policy.yaml`, `config/guard.json` |
-| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant,digest,sync-template}` |
+| System skills | `.claude/skills/{main-assistant,manage-skill,manage-task,manage-agent,open-run,close-run,record-decision,process-inbox,sync-mirror,setup-assistant,digest,sync-template,sync-antigravity}` |
 | Bookkeeping script | `.claude/skills/close-run/scripts/bookkeep.py` |
 | Role and function skills | `.claude/skills/<prefix>-*` (templates in `templates/skills/`) |
 | Operational mirror | `ops/` (log, decisions, inbox, deliverables, system, pending, contexts, contexts/archive) |
@@ -136,4 +146,5 @@ follow `language` in `config/assistant.yaml`.
 | Recurring tasks / agents | `tasks/*.yaml` / `agents/<name>/` |
 | Subagents | `.claude/agents/{worker,agent-planner,agent-builder}.md` |
 | Dashboard source | `dashboard/index.html`, `dashboard/panels.yaml` |
-| Docs | `docs/architecture.md`, `docs/protocol.md`, `docs/setup.md`, `docs/faq.md` |
+| Antigravity view (generated) | `AGENTS.md`, `.agents/rules/`, `.agents/skills.json`; `scripts/sync-antigravity.py` |
+| Docs | `docs/architecture.md`, `docs/protocol.md`, `docs/setup.md`, `docs/faq.md`, `docs/antigravity.md` |
