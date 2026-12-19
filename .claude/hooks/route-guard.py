@@ -20,7 +20,8 @@ ALWAYS_ALLOWED = {"Skill", "AskUserQuestion", "ExitPlanMode", "EnterPlanMode", "
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 PROTECTED = {"manage-skill": [".claude/skills/"], "manage-task": ["tasks/", ".github/workflows/task-"],
              "manage-agent": ["agents/"]}
-GIT_OWNERS = ("close-run", "manage-skill", "manage-task", "manage-agent", "sync-mirror", "setup-assistant")
+GIT_OWNERS = ("close-run", "manage-skill", "manage-task", "manage-agent", "sync-mirror", "setup-assistant",
+              "sync-antigravity")
 
 
 def deny(reason):
@@ -127,7 +128,7 @@ if tool == "Bash":
             if not (checkpoints and running and on_work_branch and not bad_push):
                 deny(f"[ai-native-assistant] R9/R10: in the assistant repository, on "
                      f"'{branch or 'detached HEAD'}', commits and pushes happen only inside close-run, "
-                     f"manage-skill, manage-task, manage-agent, sync-mirror or setup-assistant. Checkpoint commits are "
+                     f"manage-skill, manage-task, manage-agent, sync-mirror, setup-assistant or sync-antigravity. Checkpoint commits are "
                      f"allowed from a running skill on a branch other than '{ops_branch}', never pushed to "
                      f"'{ops_branch}' or forced.")
             continue

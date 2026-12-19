@@ -32,7 +32,7 @@ a file in the role skill's `references/`.
 name: exec-compliance-answer-questionnaire
 description: >-
   Trigger-rich description in English: what it does, when to use it, what it
-  does not cover. This is what routing matches on.
+  does not cover. This is what routing matches on. See § Description.
 model: sonnet            # haiku | sonnet | opus | fable
 effort: medium           # low | medium | high | xhigh | max
 metadata:
@@ -52,6 +52,23 @@ metadata:
   requires: [google-sheets]   # connectors/tools the skill needs
 ---
 ```
+
+### Description
+
+The description is loaded on every turn, by Claude Code and by Antigravity
+(`docs/antigravity.md`), and tools show only its start. So:
+
+- **At most 1024 characters** (hard limit of the Agent Skills standard; past
+  it a tool may cut or refuse the skill). **Aim for 600.**
+- **The first 200 characters say what the skill does and when to use it**,
+  with the titular's own trigger phrases (they may be in the reply
+  language, quoted). Do not open with the assistant's or the titular's name.
+- **Then** the less common triggers and a short `Not for:` (skill names
+  only). Longer boundaries go in the body (`## Not in scope`).
+
+`scripts/sync-antigravity.py --skills [<SKILL.md>]` checks the length (error
+over 1024, warning over 600); the `antigravity-sync.py` hook runs it after
+each edit of a `SKILL.md`, and `--check` runs it over every skill.
 
 `model` and `effort` are what main-assistant passes to the worker. System
 skills use `kind: system`, no prefix/role, no storage unless they own data,

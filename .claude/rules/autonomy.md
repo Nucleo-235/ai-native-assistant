@@ -126,8 +126,8 @@ own work mid-run as a checkpoint, under these conditions:
 
 The route guard enforces the branch condition: a commit or push from a
 running skill is allowed on a non-ops branch; on the ops branch, or a push to
-it, only `close-run`, `manage-skill`, `manage-task`, `manage-agent`, `sync-mirror` and
-`setup-assistant` may commit or push.
+it, only `close-run`, `manage-skill`, `manage-task`, `manage-agent`, `sync-mirror`,
+`setup-assistant` and `sync-antigravity` may commit or push.
 
 ## Git in code repositories
 

@@ -26,6 +26,7 @@ assistant, except recurring tasks, which are thin wrappers around one skill
 | Mirror and history | `ops/` | Log, decisions, inbox, key deliverables, system and contexts, committed |
 | Reconciliation | `.claude/skills/sync-mirror` | Sheet <-> repo, skills projection, pending flush |
 | Template sync | `.claude/skills/sync-template` | Pulls template changes into an assistant built from it (3-way merge); packages local improvements for the template |
+| Antigravity | `.claude/skills/sync-antigravity`, `scripts/sync-antigravity.py` | Generates `AGENTS.md` and `.agents/` so the assistant also runs from Google Antigravity (`docs/antigravity.md`) |
 | Dashboard | `dashboard/` | Artifact page over the Sheet: status, log, inbox, decisions, key deliverables, skills |
 | Guard | `.claude/hooks/`, `.claude/settings.json` | Denies tools until a skill runs; protects skills and tasks |
 
@@ -99,6 +100,7 @@ top-level run.
 - `docs/protocol.md`: a run, step by step, with the exact data written
 - `docs/setup.md`: what `setup-assistant` does and how to do it by hand
 - `docs/faq.md`: renaming the assistant, headless runs, the guard, Drive
+- `docs/antigravity.md`: running the assistant from Google Antigravity (generated `AGENTS.md` and `.agents/`)
 
 ## Maintaining the boilerplate itself
 
